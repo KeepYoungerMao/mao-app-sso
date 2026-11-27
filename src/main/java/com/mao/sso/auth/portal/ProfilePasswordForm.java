@@ -5,12 +5,10 @@ import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
-/**
- * 自助修改密码表单：需校验原密码，新密码两次输入一致（由 Controller 做一致性校验）。
- *
- * <p><b>只使用 {@code @Getter} / {@code @Setter}，禁止使用 {@code @Data}：</b>
- * {@code @Data} 生成的 {@code toString()} 会把明文密码写进日志。</p>
- */
+/// ## 自助修改密码表单：需校验原密码，新密码两次输入一致（由 Controller 做一致性校验）
+///
+/// **只使用 `@Getter` / `@Setter`，禁止使用 `@Data`：**
+/// `@Data` 生成的 `toString()` 会把明文密码写进日志。
 @Getter
 @Setter
 public class ProfilePasswordForm {

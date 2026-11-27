@@ -2,13 +2,11 @@ package com.mao.sso.domain.support;
 
 import java.security.SecureRandom;
 
-/**
- * 随机密码生成器（用于「管理员创建用户」与「重置密码」）。
- *
- * <p>策略：长度 16，至少各含一个大写、小写、数字与符号；剔除易混淆字符（0/O/o、1/l/I）。</p>
- *
- * <p>明文仅在生成时返回一次，服务端只保存 Argon2id 哈希，无法找回。</p>
- */
+/// ## 随机密码生成器（用于「管理员创建用户」与「重置密码」）
+///
+/// 策略：长度 16，至少各含一个大写、小写、数字与符号；剔除易混淆字符（0/O/o、1/l/I）。
+///
+/// 明文仅在生成时返回一次，服务端只保存 Argon2id 哈希，无法找回。
 public final class PasswordGenerator {
 
 	private static final String UPPER = "ABCDEFGHJKLMNPQRSTUVWXYZ";

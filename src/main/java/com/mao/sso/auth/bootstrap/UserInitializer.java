@@ -17,22 +17,20 @@ import com.mao.sso.auth.config.SsoProperties;
 import com.mao.sso.domain.account.User;
 import com.mao.sso.api.user.UserService;
 
-/**
- * 启动初始化：兜底角色、按需覆盖管理员密码。
- *
- * <p>角色（admin / customer）与默认管理员（admin）都由 Flyway 迁移 V2 预置，
- * 这里只做两件事：</p>
- * <ol>
- *   <li><b>幂等兜底</b>：确保两个内置角色存在（迁移被清理或误删后可自愈）；</li>
- *   <li><b>密码覆盖</b>：配置了 {@code SSO_ADMIN_PASSWORD} 时，用它覆盖迁移预置的默认密码
- *       （一次性：覆盖后会清除「必须改密」标记，后续启动不再改动）。</li>
- * </ol>
- *
- * <h3>默认凭据（务必先看这里）</h3>
- * <p>V2 迁移创建的管理员是 {@code admin} / {@code Admin@123456}，并置
- * {@code must_change_password = true}——登录后会被引导立即改密。
- * 生产环境请用 {@code SSO_ADMIN_PASSWORD} 覆盖，不要保留默认密码。</p>
- */
+/// ## 启动初始化：兜底角色、按需覆盖管理员密码
+///
+/// 角色（admin / customer）与默认管理员（admin）都由 Flyway 迁移 V2 预置，
+/// 这里只做两件事：
+///
+/// 1. **幂等兜底**：确保两个内置角色存在（迁移被清理或误删后可自愈）
+/// 2. **密码覆盖**：配置了 `SSO_ADMIN_PASSWORD` 时，用它覆盖迁移预置的默认密码
+///    （一次性：覆盖后会清除「必须改密」标记，后续启动不再改动）
+///
+/// ### 默认凭据（务必先看这里）
+///
+/// V2 迁移创建的管理员是 `admin` / `Admin@123456`，并置
+/// `must_change_password = true`——登录后会被引导立即改密。
+/// 生产环境请用 `SSO_ADMIN_PASSWORD` 覆盖，不要保留默认密码。
 @Slf4j
 @Component
 @RequiredArgsConstructor

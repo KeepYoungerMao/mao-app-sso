@@ -8,9 +8,7 @@ import org.springframework.web.servlet.ModelAndView;
 
 import com.mao.sso.api.user.UserService;
 
-/**
- * 首页：展示当前登录用户信息与角色（游客可见登录入口）。
- */
+/// ## 首页：展示当前登录用户信息与角色（游客可见登录入口）
 @Controller
 public class HomeController {
 

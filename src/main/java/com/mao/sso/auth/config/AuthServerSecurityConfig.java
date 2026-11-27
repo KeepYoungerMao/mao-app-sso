@@ -46,20 +46,21 @@ import com.mao.sso.domain.mapper.PagingRegisteredClientRepository;
 
 import static org.springframework.security.config.Customizer.withDefaults;
 
-/**
- * 认证服务器安全链（{@code @Order(1)}）：只匹配 OAuth2 / OIDC 协议端点。
- *
- * <p>匹配范围由 {@code authorizationServer.getEndpointsMatcher()} 决定：
- * {@code /oauth2/**}、{@code /userinfo}、{@code /.well-known/**}（启用 DCR 后还包含注册端点）。
- * 门户页面在 {@link PortalSecurityConfig}（{@code @Order(3)}），
- * 管理 API 在 {@code api.config.ApiSecurityConfig}（{@code @Order(2)}）。</p>
- *
- * <h3>为什么这条链的默认方向与门户相反</h3>
- * <p>本链的主体是协议 API（{@code /oauth2/token}、{@code /userinfo}、{@code /oauth2/register}），
- * 无 {@code Accept} 头的程序调用必须走 SAS 默认的 401，只有明确是浏览器导航
- * （{@code Accept} 含 {@code text/html}）时才跳登录页。门户链正好相反：无法判定时按页面处理。
- * 因此两条链不能共用同一个 {@code RequestKindResolver} 分支。</p>
- */
+/// ## 认证服务器安全链（@Order(1)）
+///
+/// 只匹配 OAuth2 / OIDC 协议端点。
+///
+/// 匹配范围由 `authorizationServer.getEndpointsMatcher()` 决定：
+/// `/oauth2/**`、`/userinfo`、`/.well-known/**`（启用 DCR 后还包含注册端点）。
+/// 门户页面在 [PortalSecurityConfig]（`@Order(3)`），
+/// 管理 API 在 `api.config.ApiSecurityConfig`（`@Order(2)`）。
+///
+/// ### 为什么这条链的默认方向与门户相反
+///
+/// 本链的主体是协议 API（`/oauth2/token`、`/userinfo`、`/oauth2/register`），
+/// 无 `Accept` 头的程序调用必须走 SAS 默认的 401，只有明确是浏览器导航
+/// （`Accept` 含 `text/html`）时才跳登录页。门户链正好相反：无法判定时按页面处理。
+/// 因此两条链不能共用同一个 `RequestKindResolver` 分支。
 @Configuration
 @EnableWebSecurity
 public class AuthServerSecurityConfig {
@@ -70,20 +71,15 @@ public class AuthServerSecurityConfig {
 
 	static final String CONSENT_PAGE = "/oauth2/consent";
 
-	/**
-	 * 动态客户端注册端点：
-	 * <ul>
-	 *   <li>{@code /oauth2/register}（RFC 7591）：支持开放注册（{@code setOpenRegistrationAllowed}）；</li>
-	 *   <li>{@code /connect/register}（OIDC Registration）：Spring Authorization Server 的实现
-	 *       强制校验 initial access token，无法匿名开放，故不启用，避免暴露一个必然失败的端点。</li>
-	 * </ul>
-	 */
+	/// ## 动态客户端注册端点
+	///
+	/// - `/oauth2/register`（RFC 7591）：支持开放注册（`setOpenRegistrationAllowed`）
+	/// - `/connect/register`（OIDC Registration）：Spring Authorization Server 的实现
+	///   强制校验 initial access token，无法匿名开放，故不启用，避免暴露一个必然失败的端点
 	private static final String[] DCR_ENDPOINTS = { "/oauth2/register" };
 
-	/**
-	 * 需要开放跨域访问的端点（RFC 8414 发现 + RFC 7591 注册 + JWKS + UserInfo）。
-	 * 浏览器内运行的 MCP / SPA 客户端必须先读取元数据才能发起授权，CORS 默认拒绝会直接断链。
-	 */
+	/// 需要开放跨域访问的端点（RFC 8414 发现 + RFC 7591 注册 + JWKS + UserInfo）。
+	/// 浏览器内运行的 MCP / SPA 客户端必须先读取元数据才能发起授权，CORS 默认拒绝会直接断链
 	private static final String[] CORS_ENDPOINTS = { "/.well-known/oauth-authorization-server",
 			"/.well-known/openid-configuration", "/oauth2/jwks", "/oauth2/register", "/userinfo" };
 
@@ -96,9 +92,7 @@ public class AuthServerSecurityConfig {
 		this.clientRepository = clientRepository;
 	}
 
-	/**
-	 * 授权服务器安全链。
-	 */
+	/// 授权服务器安全链
 	@Bean
 	@Order(1)
 	SecurityFilterChain authorizationServerSecurityFilterChain(HttpSecurity http,
@@ -159,14 +153,12 @@ public class AuthServerSecurityConfig {
 		return http.build();
 	}
 
-	/**
-	 * 定制 RFC 8414 发现元数据。
-	 *
-	 * <p>Spring Authorization Server 默认不在 {@code token_endpoint_auth_methods_supported}
-	 * 中包含 {@code none}，也不输出 {@code scopes_supported}。MCP 客户端普遍是 public client
-	 * （无密钥 + PKCE），且需要通过元数据获知可请求的 scope，两者缺失都会让客户端在
-	 * 发现阶段就中止流程。</p>
-	 */
+	/// ## 定制 RFC 8414 发现元数据
+	///
+	/// Spring Authorization Server 默认不在 `token_endpoint_auth_methods_supported`
+	/// 中包含 `none`，也不输出 `scopes_supported`。MCP 客户端普遍是 public client
+	/// （无密钥 + PKCE），且需要通过元数据获知可请求的 scope，两者缺失都会让客户端在
+	/// 发现阶段就中止流程。
 	private static void customizeMetadata(OAuth2AuthorizationServerMetadata.Builder metadata,
 										  SsoProperties.Metadata properties) {
 		if (properties.isAllowPublicClients()) {
@@ -185,20 +177,19 @@ public class AuthServerSecurityConfig {
 		}
 	}
 
-	/**
-	 * 发现端点的 CORS 预检（OPTIONS）过滤器，注册在安全过滤链之前。
-	 *
-	 * <p>它必须位于 FilterChainProxy 之前有两个原因：</p>
-	 * <ol>
-	 *   <li>OPTIONS 请求不会被授权服务器端点的 securityMatcher 命中，会落到 Web 链，
-	 *       而 Web 链的 CORS 策略是「默认拒绝」，预检必然 403；</li>
-	 *   <li>Spring Security 7 的 {@code CorsFilter} 把预检委派给 Spring MVC 的处理器映射，
-	 *       授权服务器端点由 Filter 实现、没有对应 HandlerMapping，同样会被判为无效请求。</li>
-	 * </ol>
-	 *
-	 * <p>该过滤器只对 {@code sso.metadata.cors-enabled=true} 时登记的若干端点生效，
-	 * 其余请求直接放行，不改变「默认拒绝跨域」的整体策略。</p>
-	 */
+	/// ## 发现端点的 CORS 预检（OPTIONS）过滤器
+	///
+	/// 注册在安全过滤链之前。
+	///
+	/// 它必须位于 FilterChainProxy 之前有两个原因：
+	///
+	/// 1. OPTIONS 请求不会被授权服务器端点的 securityMatcher 命中，会落到 Web 链，
+	///    而 Web 链的 CORS 策略是「默认拒绝」，预检必然 403
+	/// 2. Spring Security 7 的 `CorsFilter` 把预检委派给 Spring MVC 的处理器映射，
+	///    授权服务器端点由 Filter 实现、没有对应 HandlerMapping，同样会被判为无效请求
+	///
+	/// 该过滤器只对 `sso.metadata.cors-enabled=true` 时登记的若干端点生效，
+	/// 其余请求直接放行，不改变「默认拒绝跨域」的整体策略。
 	@Bean
 	FilterRegistrationBean<DiscoveryPreFlightFilter> discoveryPreFlightFilter() {
 		FilterRegistrationBean<DiscoveryPreFlightFilter> registration = new FilterRegistrationBean<>(
@@ -226,7 +217,7 @@ public class AuthServerSecurityConfig {
 		return source;
 	}
 
-	/** 仅处理 CORS 预检（OPTIONS）的过滤器：命中配置即响应，否则放行。 */
+	/// 仅处理 CORS 预检（OPTIONS）的过滤器：命中配置即响应，否则放行
 	static final class DiscoveryPreFlightFilter extends OncePerRequestFilter {
 
 		private final CorsConfigurationSource configurationSource;
@@ -251,14 +242,12 @@ public class AuthServerSecurityConfig {
 
 	}
 
-	/**
-	 * 启用动态客户端注册（RFC 7591，端点 /oauth2/register）。
-	 *
-	 * <p>所有客户端必须在管理后台预先录入。DCR 端点收到注册请求后，
-	 * 先按 redirect_uri 查表检验是否已预录入，命中则用预录入数据构造标准
-	 * OAuth2ClientRegistrationAuthenticationToken 返回。
-	 * 全程不 INSERT 新记录。未预录入的 redirect_uri 会返回 400。</p>
-	 */
+	/// ## 启用动态客户端注册（RFC 7591，端点 /oauth2/register）
+	///
+	/// 所有客户端必须在管理后台预先录入。DCR 端点收到注册请求后，
+	/// 先按 redirect_uri 查表检验是否已预录入，命中则用预录入数据构造标准
+	/// OAuth2ClientRegistrationAuthenticationToken 返回。
+	/// 全程不 INSERT 新记录。未预录入的 redirect_uri 会返回 400。
 	private void configureDynamicClientRegistration(OAuth2AuthorizationServerConfigurer authorizationServer,
 			PagingRegisteredClientRepository clientRepository, SsoProperties.Dcr dcr) {
 		PreRegisteredClientProvider provider = new PreRegisteredClientProvider(clientRepository,
@@ -278,13 +267,11 @@ public class AuthServerSecurityConfig {
 		log.info("================================================================");
 	}
 
-	/**
-	 * 授权服务器链专用：仅当请求明确是浏览器导航（Accept 含 text/html）时才跳登录页。
-	 *
-	 * <p>刻意与门户链的匹配器分开：两条链的默认方向相反 ——
-	 * 授权服务器链的主体是协议 API，无 Accept 头的程序调用必须走 SAS 默认的 401；
-	 * 而门户链的主体是页面，无法判定时按页面处理（302 登录）。</p>
-	 */
+	/// ## 授权服务器链专用：仅当请求明确是浏览器导航（Accept 含 text/html）时才跳登录页
+	///
+	/// 刻意与门户链的匹配器分开：两条链的默认方向相反 ——
+	/// 授权服务器链的主体是协议 API，无 Accept 头的程序调用必须走 SAS 默认的 401；
+	/// 而门户链的主体是页面，无法判定时按页面处理（302 登录）。
 	private static RequestMatcher browserNavigationMatcher() {
 		MediaTypeRequestMatcher requestMatcher = new MediaTypeRequestMatcher(MediaType.TEXT_HTML);
 		requestMatcher.setIgnoredMediaTypes(Set.of(MediaType.ALL));

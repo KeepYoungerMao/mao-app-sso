@@ -14,25 +14,21 @@ import org.springframework.web.servlet.ModelAndView;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-/**
- * 登录页控制器。
- *
- * <p>已登录用户访问 /login 直接跳转首页；OAuth 授权流程中登录成功后
- * 由 {@link com.mao.sso.auth.login.LoginSuccessHandler} 跳回保存的授权请求。</p>
- */
+/// ## 登录页控制器
+///
+/// 已登录用户访问 /login 直接跳转首页；OAuth 授权流程中登录成功后
+/// 由 `LoginSuccessHandler` 跳回保存的授权请求。
 @Controller
 public class LoginController {
 
 	private final RequestCache requestCache = new HttpSessionRequestCache();
 
-	/**
-	 * 登录页。
-	 *
-	 * <p>{@code error} / {@code logout} 刻意声明为 {@link String} 而非 {@code boolean}：
-	 * 这两个标记只表示「出现过该事件」，具体值无意义。若声明为 {@code boolean}，
-	 * 外部拼一个 {@code /login?error}（空值）就会被 Spring 判为
-	 * {@code Invalid boolean value []}，把本该正常渲染的登录页打成 500。</p>
-	 */
+	/// ## 登录页
+	///
+	/// `error` / `logout` 刻意声明为 `String` 而非 `boolean`：
+	/// 这两个标记只表示「出现过该事件」，具体值无意义。若声明为 `boolean`，
+	/// 外部拼一个 `/login?error`（空值）就会被 Spring 判为
+	/// `Invalid boolean value []`，把本该正常渲染的登录页打成 500。
 	@GetMapping("/login")
 	public ModelAndView loginPage(@AuthenticationPrincipal User principal,
 			@RequestParam(value = "error", required = false) String error,

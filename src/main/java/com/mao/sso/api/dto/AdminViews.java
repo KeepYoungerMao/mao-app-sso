@@ -10,22 +10,19 @@ import com.mao.sso.api.client.ClientService;
 import com.mao.sso.domain.account.Role;
 import com.mao.sso.domain.account.User;
 
-/**
- * 管理 API 的响应体定义。
- *
- * <p>与领域对象分离的原因：</p>
- * <ul>
- *   <li>绝不能把 {@code passwordHash}、{@code client_secret}（哈希）序列化出去；</li>
- *   <li>客户端实体来自 Spring Authorization Server 的 {@link RegisteredClient}，
- *       直接序列化会输出大量内部结构。</li>
- * </ul>
- */
+/// ## 管理 API 的响应体定义
+///
+/// 与领域对象分离的原因：
+///
+/// - 绝不能把 `passwordHash`、`client_secret`（哈希）序列化出去
+/// - 客户端实体来自 Spring Authorization Server 的 [RegisteredClient]，
+///   直接序列化会输出大量内部结构
 public final class AdminViews {
 
 	private AdminViews() {
 	}
 
-	/** 角色视图。 */
+	/// 角色视图
 	public record RoleView(Integer id, String code, String name) {
 
 		public static RoleView from(Role role) {
@@ -34,7 +31,7 @@ public final class AdminViews {
 
 	}
 
-	/** 用户视图（不含任何密码信息）。 */
+	/// 用户视图（不含任何密码信息）
 	public record UserView(Integer id, String username, String email, String phone, String avatar,
 			String displayName, boolean enabled, boolean accountLocked, boolean accountExpired,
 			boolean mustChangePassword, Instant credentialsExpiredAt, Instant lastLoginAt, Instant createdAt,
@@ -51,19 +48,19 @@ public final class AdminViews {
 
 	}
 
-	/** 创建用户结果：初始密码只在此响应中出现一次。 */
+	/// 创建用户结果：初始密码只在此响应中出现一次
 	public record CreatedUserView(Integer id, String username, String initialPassword) {
 	}
 
-	/** 重置密码结果：新密码只在此响应中出现一次。 */
+	/// 重置密码结果：新密码只在此响应中出现一次
 	public record OneTimePasswordView(Integer id, String username, String password) {
 	}
 
-	/** 删除结果。 */
+	/// 删除结果
 	public record DeletedView(Integer id, boolean deleted) {
 	}
 
-	/** 客户端视图（不含密钥哈希）。 */
+	/// 客户端视图（不含密钥哈希）
 	public record ClientView(String clientId, String clientName,
 			List<String> authenticationMethods, List<String> grantTypes, List<String> redirectUris,
 			List<String> scopes, boolean requireConsent, boolean requireProofKey, boolean confidential,
@@ -88,7 +85,7 @@ public final class AdminViews {
 
 	}
 
-	/** 创建客户端结果：明文密钥只在此响应中出现一次（公共客户端为 null）。 */
+	/// 创建客户端结果：明文密钥只在此响应中出现一次（公共客户端为 null）
 	public record CreatedClientView(String clientId, String clientSecret) {
 	}
 

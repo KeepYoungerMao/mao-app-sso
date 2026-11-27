@@ -19,12 +19,10 @@ import com.mao.sso.api.dto.AdminViews.CreatedClientView;
 import com.mao.sso.api.dto.AdminViews.DeletedView;
 import com.mao.sso.domain.support.PageResult;
 
-/**
- * 客户端管理 API。
- *
- * <p>所有客户端统一存储在 {@code oauth2_registered_client}（Spring Authorization Server 官方 schema），
- * 与 DCR 端点共用同一份数据：管理 API 负责录入与维护，DCR 负责按 redirect_uri 查表返回固定 client_id。</p>
- */
+/// ## 客户端管理 API
+///
+/// 所有客户端统一存储在 `oauth2_registered_client`（Spring Authorization Server 官方 schema），
+/// 与 DCR 端点共用同一份数据：管理 API 负责录入与维护，DCR 负责按 redirect_uri 查表返回固定 client_id。
 @RestController
 @RequestMapping(path = "/api/v1/admin/client", produces = MediaType.APPLICATION_JSON_VALUE)
 public class ClientController {
@@ -35,23 +33,23 @@ public class ClientController {
 		this.clientService = clientService;
 	}
 
-	/** 客户端分页查询。 */
+	/// ## 客户端分页查询
 	@PostMapping("/page")
 	public PageResult<ClientView> page(@RequestBody(required = false) ClientPageRequest request) {
 		ClientPageRequest query = (request != null) ? request : new ClientPageRequest();
 		PageResult<ClientService.ClientDetail> page = this.clientService.pageClients(query, query.getKeyword());
 		// 分页记录已带审计字段，无需逐条 requireDetail（那是 3N 次查询）
-		List<ClientView> records = page.getRecords().stream().map(ClientView::from).toList();
-		return new PageResult<>(page.getPageNum(), page.getPageSize(), page.getTotal(), records);
+		List<ClientView> records = page.records().stream().map(ClientView::from).toList();
+		return new PageResult<>(page.pageNum(), page.pageSize(), page.total(), records);
 	}
 
-	/** 客户端详情（含审计字段）。 */
+	/// ## 客户端详情（含审计字段）
 	@PostMapping("/detail")
 	public ClientView detail(@Valid @RequestBody ClientIdRequest request) {
 		return ClientView.from(this.clientService.requireDetail(request.clientId()));
 	}
 
-	/** 创建客户端：机密客户端的明文密钥在响应中一次性返回。 */
+	/// ## 创建客户端：机密客户端的明文密钥在响应中一次性返回
 	@PostMapping("/create")
 	public CreatedClientView create(@Valid @RequestBody ClientCreateRequest request) {
 		ClientService.CreatedClient created = this.clientService.createClient(request.clientId(),
@@ -61,7 +59,7 @@ public class ClientController {
 		return new CreatedClientView(created.clientId(), created.clientSecret());
 	}
 
-	/** 更新客户端可变属性。 */
+	/// ## 更新客户端可变属性
 	@PostMapping("/update")
 	public ClientView update(@Valid @RequestBody ClientUpdateRequest request) {
 		this.clientService.updateClient(request.clientId(), request.clientName(), request.redirectUri(),
@@ -69,7 +67,7 @@ public class ClientController {
 		return ClientView.from(this.clientService.requireDetail(request.clientId()));
 	}
 
-	/** 删除客户端（管理控制台自身客户端受保护）。 */
+	/// ## 删除客户端（管理控制台自身客户端受保护）
 	@PostMapping("/delete")
 	public DeletedView delete(@Valid @RequestBody ClientIdRequest request) {
 		this.clientService.deleteClient(request.clientId());

@@ -1,8 +1,11 @@
 package com.mao.sso.auth.error;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.core.Ordered;
+import com.mao.sso.domain.error.ApiResult;
+import com.mao.sso.domain.error.ErrorCode;
+import com.mao.sso.domain.error.RequestKind;
+import com.mao.sso.domain.error.RequestKindResolver;
+import jakarta.servlet.http.HttpServletRequest;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -16,32 +19,22 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
-import jakarta.servlet.http.HttpServletRequest;
-
-import com.mao.sso.domain.error.ApiResult;
-import com.mao.sso.domain.error.ErrorCode;
-import com.mao.sso.domain.error.RequestKind;
-import com.mao.sso.domain.error.RequestKindResolver;
-
-/**
- * 框架层异常的统一兜底（优先级最低，最后检查）。
- *
- * <p>覆盖两类异常：</p>
- * <ul>
- *   <li>Spring 框架的可预期 4xx（无路由、方法不允许、类型不支持、请求体解析失败、
- *       缺少必填参数）—— 这些异常不携带 controller 归属，前两个 advice 不会接管；</li>
- *   <li>一切未分类异常 —— 统一 500，服务端记完整堆栈，响应不泄露内部细节。</li>
- * </ul>
- *
- * <p>呈现形态由 {@link RequestKindResolver} 决定：API 请求返回 {@link ApiResult}
- * 信封，页面请求渲染 4xx/5xx 模板。HTTP status 按 {@link ErrorCode} 映射，
- * 无法映射的统一 500。</p>
- */
-@Order(Ordered.LOWEST_PRECEDENCE)
+/// ## 框架层异常的统一兜底（优先级最低，最后检查）
+///
+/// `@Order(Ordered.LOWEST_PRECEDENCE)`
+/// 覆盖两类异常：
+///
+/// - Spring 框架的可预期 4xx（无路由、方法不允许、类型不支持、请求体解析失败、
+///   缺少必填参数）—— 这些异常不携带 controller 归属，前两个 advice 不会接管
+/// - 一切未分类异常 —— 统一 500，服务端记完整堆栈，响应不泄露内部细节
+///
+/// 呈现形态由 [RequestKindResolver] 决定：API 请求返回 [ApiResult]
+/// 信封，页面请求渲染 4xx/5xx 模板。HTTP status 按 [ErrorCode] 映射，
+/// 无法映射的统一 500。
+@Slf4j
+@Order
 @ControllerAdvice
 public class FrameworkExceptionHandler {
-
-	private static final Logger log = LoggerFactory.getLogger(FrameworkExceptionHandler.class);
 
 	private final RequestKindResolver requestKindResolver;
 

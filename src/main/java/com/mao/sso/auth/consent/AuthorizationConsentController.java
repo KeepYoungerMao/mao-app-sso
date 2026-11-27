@@ -1,34 +1,30 @@
 package com.mao.sso.auth.consent;
 
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-
+import com.mao.sso.domain.error.InvalidRequestException;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
 import org.springframework.stereotype.Controller;
-
-import com.mao.sso.domain.error.InvalidRequestException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
 
-/**
- * 授权确认页（Consent Page）。
- *
- * <p>由 {@code OAuth2AuthorizationEndpointConfigurer.consentPage("/oauth2/consent")} 指定：
- * 用户在授权码流程中首次授权某客户端时被重定向到此页面。</p>
- *
- * <p>表单必须以 POST 提交到授权端点（/oauth2/authorize），并携带 client_id、state
- * 与被授权的 scope 列表（scope 为空表示拒绝授权，客户端将收到 error=access_denied）。</p>
- *
- * <p>注意：本页面不属于授权服务器端点，由普通 Web 安全链保护（需已登录）；
- * POST 授权端点由 state 参数提供 CSRF 防护（RFC 6749 要求）。</p>
- */
+import java.util.List;
+import java.util.Map;
+
+/// ## 授权确认页（Consent Page）
+///
+/// 由 `OAuth2AuthorizationEndpointConfigurer.consentPage("/oauth2/consent")` 指定：
+/// 用户在授权码流程中首次授权某客户端时被重定向到此页面。
+///
+/// 表单必须以 POST 提交到授权端点（/oauth2/authorize），并携带 client_id、state
+/// 与被授权的 scope 列表（scope 为空表示拒绝授权，客户端将收到 error=access_denied）。
+///
+/// 注意：本页面不属于授权服务器端点，由普通 Web 安全链保护（需已登录）；
+/// POST 授权端点由 state 参数提供 CSRF 防护（RFC 6749 要求）。
 @Controller
 public class AuthorizationConsentController {
 
-	/** 本服务只定义 openid / profile 两个 scope（仅影响 claims 裁剪，不参与鉴权）。 */
+	/// 本服务只定义 openid / profile 两个 scope（仅影响 claims 裁剪，不参与鉴权）
 	private static final Map<String, String> SCOPE_DESCRIPTIONS = Map.of("openid", "登录并识别您的身份（OpenID Connect）",
 			"profile", "查看您的基本资料（显示名称等）");
 

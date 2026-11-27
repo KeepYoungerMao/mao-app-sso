@@ -9,15 +9,12 @@ import org.apache.ibatis.annotations.Param;
 
 import com.mao.sso.domain.account.User;
 
-/**
- * 用户持久化接口（SQL 定义见 {@code resources/mapper/UserMapper.xml}）。
- *
- * <p>命名约定：</p>
- * <ul>
- *   <li>{@code ...WithRoles}：一次 join 抓取用户及其角色，用于登录、详情等需要完整对象的场景；</li>
- *   <li>{@code selectPage / countPage}：管理列表分页，角色由 Service 二次批量查询组装。</li>
- * </ul>
- */
+/// ## 用户持久化接口（SQL 定义见 `resources/mapper/UserMapper.xml`）
+///
+/// 命名约定：
+///
+/// - `...WithRoles`：一次 join 抓取用户及其角色，用于登录、详情等需要完整对象的场景
+/// - `selectPage / countPage`：管理列表分页，角色由 Service 二次批量查询组装
 @Mapper
 public interface UserMapper {
 
@@ -31,7 +28,7 @@ public interface UserMapper {
 
 	Optional<User> findByUsernameWithRoles(@Param("username") String username);
 
-	/** 登录查询：用户名或邮箱均可。 */
+	/// 登录查询：用户名或邮箱均可
 	Optional<User> findByIdentifierWithRoles(@Param("identifier") String identifier);
 
 	List<User> findAllWithRoles();
@@ -42,14 +39,14 @@ public interface UserMapper {
 	long countPage(@Param("keyword") String keyword, @Param("enabled") Boolean enabled,
 			@Param("locked") Boolean locked);
 
-	/** 批量查询多个用户的角色（两段式分页组装的第二段）。 */
+	/// 批量查询多个用户的角色（两段式分页组装的第二段）
 	List<UserRoleRow> findRolesByUserIds(@Param("ids") List<Integer> ids);
 
 	long countByUsername(@Param("username") String username, @Param("excludeId") Integer excludeId);
 
 	long countByEmail(@Param("email") String email, @Param("excludeId") Integer excludeId);
 
-	/** 统计「启用且未锁定」的管理员数量，用于最后管理员保护。 */
+	/// 统计「启用且未锁定」的管理员数量，用于最后管理员保护
 	long countActiveAdmins(@Param("excludeId") Integer excludeId);
 
 	long count();

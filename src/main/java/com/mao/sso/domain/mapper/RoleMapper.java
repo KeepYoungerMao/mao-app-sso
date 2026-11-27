@@ -8,9 +8,7 @@ import org.apache.ibatis.annotations.Param;
 
 import com.mao.sso.domain.account.Role;
 
-/**
- * 角色持久化接口（SQL 定义见 {@code resources/mapper/RoleMapper.xml}）。
- */
+/// 角色持久化接口（SQL 定义见 `resources/mapper/RoleMapper.xml`）
 @Mapper
 public interface RoleMapper {
 

@@ -22,17 +22,17 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
-/**
- * 管理 API 安全链（资源服务器）：以 OAuth2 Resource Server 形态保护 {@code /api/v1/admin/**}。
- *
- * <p>调用方（管理控制台）先用授权码 + PKCE 从本服务拿到 Access Token，
- * 再以 {@code Authorization: Bearer} 访问。JWT 由本服务自我签发并自我校验
- * （验签器由 {@link JwtDecoderConfig} 提供），无需外部依赖。</p>
- *
- * <p>三条安全链的另外两条在 {@code auth.config} 下：
- * {@code AuthServerSecurityConfig}（{@code @Order(1)} 协议端点）与
- * {@code PortalSecurityConfig}（{@code @Order(3)} 门户页面）。</p>
- */
+/// ## 管理 API 安全链（资源服务器）
+///
+/// 以 OAuth2 Resource Server 形态保护 `/api/v1/admin/**`。
+///
+/// 调用方（管理控制台）先用授权码 + PKCE 从本服务拿到 Access Token，
+/// 再以 `Authorization: Bearer` 访问。JWT 由本服务自我签发并自我校验
+/// （验签器由 [JwtDecoderConfig] 提供），无需外部依赖。
+///
+/// 三条安全链的另外两条在 `auth.config` 下：
+/// `AuthServerSecurityConfig`（`@Order(1)` 协议端点）与
+/// `PortalSecurityConfig`（`@Order(3)` 门户页面）。
 @Configuration(proxyBeanMethods = false)
 public class ApiSecurityConfig {
 
@@ -42,11 +42,11 @@ public class ApiSecurityConfig {
 		this.adminApiProperties = adminApiProperties;
 	}
 
-	/**
-	 * 管理 API 安全链：以 OAuth2 Resource Server 形态保护 {@code /api/v1/admin/**}。
-	 *
-	 * <p>可由 {@code sso.admin-api.enabled=false} 整体关闭，此时请求会落到门户 Web 链。</p>
-	 */
+	/// ## 管理 API 安全链
+	///
+	/// 以 OAuth2 Resource Server 形态保护 `/api/v1/admin/**`。
+	///
+	/// 可由 `sso.admin-api.enabled=false` 整体关闭，此时请求会落到门户 Web 链。
 	@Bean
 	@Order(2)
 	@ConditionalOnProperty(prefix = "sso.admin-api", name = "enabled", havingValue = "true",
@@ -71,14 +71,12 @@ public class ApiSecurityConfig {
 		return http.build();
 	}
 
-	/**
-	 * 从 JWT 的 {@code roles} claim 派生 Spring Security 权限。
-	 *
-	 * <p>默认的 {@code JwtGrantedAuthoritiesConverter} 只读 {@code scope} / {@code scp}，
-	 * 会把 scope 映射成 {@code SCOPE_xxx}。本项目 scope 不参与鉴权，因此改为读
-	 * {@code roles}，并统一加 {@code ROLE_} 前缀（与门户侧
-	 * {@code DbUserDetailsService} 的映射保持一致），使 {@code hasRole("ADMIN")} 生效。</p>
-	 */
+	/// ## 从 JWT 的 roles claim 派生 Spring Security 权限
+	///
+	/// 默认的 `JwtGrantedAuthoritiesConverter` 只读 `scope` / `scp`，
+	/// 会把 scope 映射成 `SCOPE_xxx`。本项目 scope 不参与鉴权，因此改为读
+	/// `roles`，并统一加 `ROLE_` 前缀（与门户侧
+	/// `DbUserDetailsService` 的映射保持一致），使 `hasRole("ADMIN")` 生效。
 	static Converter<Jwt, AbstractAuthenticationToken> adminApiJwtAuthenticationConverter() {
 		JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
 		converter.setJwtGrantedAuthoritiesConverter((jwt) -> {
@@ -95,13 +93,13 @@ public class ApiSecurityConfig {
 		return converter;
 	}
 
-	/**
-	 * 管理 API 的 CORS 策略：只放通 POST/OPTIONS 与 Authorization 头。
-	 *
-	 * <p>与发现端点的只读跨域策略相互独立：这里携带凭据（Bearer Token），
-	 * 因此不允许 {@code allowCredentials=true} + 通配来源的组合，
-	 * 生产环境应把 {@code sso.admin-api.cors-allowed-origins} 收敛为管理控制台的实际域名。</p>
-	 */
+	/// ## 管理 API 的 CORS 策略
+	///
+	/// 只放通 POST/OPTIONS 与 Authorization 头。
+	///
+	/// 与发现端点的只读跨域策略相互独立：这里携带凭据（Bearer Token），
+	/// 因此不允许 `allowCredentials=true` + 通配来源的组合，
+	/// 生产环境应把 `sso.admin-api.cors-allowed-origins` 收敛为管理控制台的实际域名。
 	private CorsConfigurationSource adminApiCorsConfigurationSource() {
 		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
 		CorsConfiguration configuration = new CorsConfiguration();

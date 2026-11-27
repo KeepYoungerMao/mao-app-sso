@@ -5,9 +5,7 @@ import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
-/**
- * 个人资料表单（DTO 与 Entity 分离，承载 Bean Validation 约束）。
- */
+/// ## 个人资料表单（DTO 与 Entity 分离，承载 Bean Validation 约束）
 @Getter
 @Setter
 public class ProfileForm {

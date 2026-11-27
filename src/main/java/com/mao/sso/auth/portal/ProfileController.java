@@ -16,12 +16,10 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.mao.sso.api.user.UserService;
 
-/**
- * 个人资料页：展示账户状态、角色，提供显示名称修改与自助改密。
- *
- * <p>自助改密是 {@code must_change_password} 标记的唯一清除路径：
- * 管理员创建用户/重置密码后该标记为 true，用户在此完成改密后归零。</p>
- */
+/// ## 个人资料页：展示账户状态、角色，提供显示名称修改与自助改密
+///
+/// 自助改密是 `must_change_password` 标记的唯一清除路径：
+/// 管理员创建用户/重置密码后该标记为 true，用户在此完成改密后归零。
 @Controller
 public class ProfileController {
 

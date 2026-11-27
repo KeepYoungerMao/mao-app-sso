@@ -1,5 +1,16 @@
 package com.mao.sso.auth.config;
 
+import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.RSAKey;
+import com.nimbusds.jose.jwk.source.JWKSource;
+import com.nimbusds.jose.proc.SecurityContext;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.ResourceLoader;
+import org.springframework.util.StringUtils;
+
 import java.io.InputStream;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
@@ -9,42 +20,25 @@ import java.security.interfaces.RSAPublicKey;
 import java.util.List;
 import java.util.UUID;
 
-import com.nimbusds.jose.jwk.JWKSet;
-import com.nimbusds.jose.jwk.RSAKey;
-import com.nimbusds.jose.jwk.source.JWKSource;
-import com.nimbusds.jose.proc.SecurityContext;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.core.io.Resource;
-import org.springframework.core.io.ResourceLoader;
-import org.springframework.util.StringUtils;
-
-/**
- * JWT 签名密钥（JWK）的加载与校验。
- *
- * <h3>来源优先级</h3>
- * <ol>
- *   <li>{@code sso.jwk.location} 指向 JWK Set JSON 文件（推荐，支持密钥轮换）；</li>
- *   <li>{@code sso.jwk.location} 指向 Java KeyStore（.jks/.p12/.pfx），配合 {@code sso.jwk.password}；</li>
- *   <li>两者均未配置：仅 {@code allow-ephemeral=true}（开发环境）生成临时密钥并打印 WARN，
- *       重启后历史 Token 失效；生产环境直接启动失败，强制使用持久化密钥。</li>
- * </ol>
- *
- * <p><b>注意</b>：{@code sso.jwk.location} 一旦有值就一定去加载，文件缺失<b>不会</b>回退临时密钥，
- * 而是直接抛 {@code IllegalStateException: JWK 资源不存在} —— {@code allow-ephemeral} 只在
- * location 为空时生效。这是换机器 / 进容器最容易踩的一条。</p>
- *
- * <p>产出的 {@code JWKSource} Bean 有两个消费方：认证服务器签发 Token（本包的
- * {@code AuthorizationServerConfig#authorizationServerTokenGenerator}）与资源服务器验签
- * （{@code api.config.JwtDecoderConfig}）。因此它是两个入口之间的共享契约。</p>
- */
+/// ## JWT 签名密钥（JWK）的加载与校验
+///
+/// ### 来源优先级
+///
+/// 1. `sso.jwk.location` 指向 JWK Set JSON 文件（推荐，支持密钥轮换）
+/// 2. `sso.jwk.location` 指向 Java KeyStore（.jks/.p12/.pfx），配合 `sso.jwk.password`
+/// 3. 两者均未配置：仅 `allow-ephemeral=true`（开发环境）生成临时密钥并打印 WARN，
+///    重启后历史 Token 失效；生产环境直接启动失败，强制使用持久化密钥
+///
+/// **注意**：`sso.jwk.location` 一旦有值就一定去加载，文件缺失**不会**回退临时密钥，
+/// 而是直接抛 `IllegalStateException: JWK 资源不存在` —— `allow-ephemeral` 只在
+/// location 为空时生效。这是换机器 / 进容器最容易踩的一条。
+///
+/// 产出的 `JWKSource` Bean 有两个消费方：认证服务器签发 Token（本包的
+/// `AuthorizationServerConfig#authorizationServerTokenGenerator`）与资源服务器验签
+/// （`api.config.JwtDecoderConfig`）。因此它是两个入口之间的共享契约。
+@Slf4j
 @Configuration(proxyBeanMethods = false)
 public class JwkSourceConfig {
-
-	private static final Logger log = LoggerFactory.getLogger(JwkSourceConfig.class);
 
 	private final SsoProperties properties;
 

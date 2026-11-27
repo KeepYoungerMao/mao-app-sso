@@ -1,14 +1,9 @@
 package com.mao.sso.auth.dcr;
 
-import java.net.URI;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import com.mao.sso.domain.mapper.PagingRegisteredClientRepository;
+import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.NonNull;
+import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
@@ -18,21 +13,19 @@ import org.springframework.security.oauth2.server.authorization.authentication.O
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
 import org.springframework.util.StringUtils;
 
-import com.mao.sso.domain.mapper.PagingRegisteredClientRepository;
+import java.net.URI;
+import java.util.*;
 
-/**
- * DCR 端点预注册 Provider。
- *
- * <p>收到 DCR 请求后按 redirect_uri 精确查表，命中则用预录入的客户端数据构造标准
- * {@link OAuth2ClientRegistrationAuthenticationToken} 返回，由 SAS 官方的
- * {@code OAuth2ClientRegistrationEndpointFilter} 将其序列化为 RFC 7591 标准 JSON 响应。</p>
- *
- * <p>全程不调官方的 {@code OAuth2ClientRegistrationAuthenticationProvider.authenticate()}，
- * 不 INSERT、不 DELETE，只返回预录入记录中的固定 client_id。</p>
- */
-public final class PreRegisteredClientProvider implements org.springframework.security.authentication.AuthenticationProvider {
-
-	private static final Logger log = LoggerFactory.getLogger(PreRegisteredClientProvider.class);
+/// ## DCR 端点预注册 Provider
+///
+/// 收到 DCR 请求后按 redirect_uri 精确查表，命中则用预录入的客户端数据构造标准
+/// [OAuth2ClientRegistrationAuthenticationToken] 返回，由 SAS 官方的
+/// `OAuth2ClientRegistrationEndpointFilter` 将其序列化为 RFC 7591 标准 JSON 响应。
+///
+/// 全程不调官方的 `OAuth2ClientRegistrationAuthenticationProvider.authenticate()`，
+/// 不 INSERT、不 DELETE，只返回预录入记录中的固定 client_id。
+@Slf4j
+public final class PreRegisteredClientProvider implements AuthenticationProvider {
 
 	private final PagingRegisteredClientRepository clientRepository;
 
@@ -44,7 +37,7 @@ public final class PreRegisteredClientProvider implements org.springframework.se
 	}
 
 	@Override
-	public Authentication authenticate(Authentication authentication) throws AuthenticationException {
+	public Authentication authenticate(@NonNull Authentication authentication) throws AuthenticationException {
 		// 1. 频率保护
 		this.rateLimiter.check();
 
@@ -56,7 +49,7 @@ public final class PreRegisteredClientProvider implements org.springframework.se
 		validateBasicFormat(redirectUris);
 
 		// 4. 按 redirect_uri 精确查表（直接访问仓库，不经 ClientService 转接）
-		String targetRedirectUri = redirectUris.get(0);
+		String targetRedirectUri = redirectUris.getFirst();
 		RegisteredClient preRegistered = this.findByExactRedirectUri(targetRedirectUri);
 		if (preRegistered == null) {
 			log.warn("DCR 注册被拒：redirect_uri 未预录入: {}", targetRedirectUri);
@@ -74,36 +67,32 @@ public final class PreRegisteredClientProvider implements org.springframework.se
 		return buildStandardToken(preRegistered, requestClaims);
 	}
 
-	/**
-	 * 只接管客户端注册请求。
-	 *
-	 * <p><b>注意</b>：本 Provider 通过
-	 * {@code clientRegistrationEndpoint(...).authenticationProviders(...)} 注册，
-	 * 该配置最终落到 {@code HttpSecurity} 全局的 {@link org.springframework.security.authentication.AuthenticationManager}
-	 * 上，也就是授权端点、Token 端点、客户端认证过滤器共用同一个 ProviderManager。
-	 * 因此这里<b>必须</b>精确断言类型：若返回 {@code true}，任何一次客户端认证失败
-	 * 都会被本类的 {@link DcrRejectedException} 覆盖成 {@code invalid_request}，
-	 * 真实错误码（{@code invalid_grant} / {@code invalid_client}）随之丢失。</p>
-	 */
+	/// ## 只接管客户端注册请求
+	///
+	/// **注意**：本 Provider 通过
+	/// `clientRegistrationEndpoint(...).authenticationProviders(...)` 注册，
+	/// 该配置最终落到 `HttpSecurity` 全局的 `AuthenticationManager`
+	/// 上，也就是授权端点、Token 端点、客户端认证过滤器共用同一个 ProviderManager。
+	/// 因此这里**必须**精确断言类型：若返回 `true`，任何一次客户端认证失败
+	/// 都会被本类的 [DcrRejectedException] 覆盖成 `invalid_request`，
+	/// 真实错误码（`invalid_grant` / `invalid_client`）随之丢失。
 	@Override
-	public boolean supports(Class<?> authentication) {
+	public boolean supports(@NonNull Class<?> authentication) {
 		return OAuth2ClientRegistrationAuthenticationToken.class.isAssignableFrom(authentication);
 	}
 
 	// ---------- 查表 ----------
 
-	/**
-	 * 按 redirect_uri 精确匹配已预录入的客户端。
-	 *
-	 * <p>先用一条 SQL 只取 {@code client_id} + {@code redirect_uris} 做内存比对
-	 * （逗号切分由官方同一工具方法完成），命中后再按 id 取整行——命中时才多一次查询。
-	 * 与 {@code ClientService} 写入时的回调占用判定走同一个
-	 * {@link PagingRegisteredClientRepository#findClientIdByRedirectUri} 匹配查询，
-	 * 两边判定规则始终一致。</p>
-	 *
-	 * <p>若命中的客户端配了多个回调（只可能来自手工 INSERT 的历史数据），打 WARN 提示：
-	 * 本项目约定一个客户端只允许一个 redirect_uri，多值时取首个命中会产生歧义。</p>
-	 */
+	/// ## 按 redirect_uri 精确匹配已预录入的客户端
+	///
+	/// 先用一条 SQL 只取 `client_id` + `redirect_uris` 做内存比对
+	/// （逗号切分由官方同一工具方法完成），命中后再按 id 取整行——命中时才多一次查询。
+	/// 与 `ClientService` 写入时的回调占用判定走同一个
+	/// [PagingRegisteredClientRepository#findClientIdByRedirectUri] 匹配查询，
+	/// 两边判定规则始终一致。
+	///
+	/// 若命中的客户端配了多个回调（只可能来自手工 INSERT 的历史数据），打 WARN 提示：
+	/// 本项目约定一个客户端只允许一个 redirect_uri，多值时取首个命中会产生歧义。
 	private RegisteredClient findByExactRedirectUri(String redirectUri) {
 		return this.clientRepository.findClientIdByRedirectUri(redirectUri)
 			.flatMap(clientId -> Optional.ofNullable(this.clientRepository.findByClientId(clientId)))
@@ -200,15 +189,12 @@ public final class PreRegisteredClientProvider implements org.springframework.se
 
 	// ---------- Token 构建 ----------
 
-	/**
-	 * 用预录入的 RegisteredClient 数据 + 请求中的 redirect_uris 构造标准
-	 * {@link OAuth2ClientRegistrationAuthenticationToken}。
-	 *
-	 * <p>SAS 官方的 {@code OAuth2ClientRegistrationEndpointFilter.sendClientRegistrationResponse()}
-	 * 会从返回值中提取 {@code getClientRegistration().getClaims()}，经
-	 * {@code OAuth2ClientRegistrationHttpMessageConverter} 序列化为 RFC 7591 JSON 响应。
-	 * 这里 ensure 所有 claims 与 SAS 官方返回格式一致。</p>
-	 */
+	/// ## 用预录入的 RegisteredClient 数据 + 请求中的 redirect_uris 构造标准 OAuth2ClientRegistrationAuthenticationToken
+	///
+	/// SAS 官方的 `OAuth2ClientRegistrationEndpointFilter.sendClientRegistrationResponse()`
+	/// 会从返回值中提取 `getClientRegistration().getClaims()`，经
+	/// `OAuth2ClientRegistrationHttpMessageConverter` 序列化为 RFC 7591 JSON 响应。
+	/// 这里 ensure 所有 claims 与 SAS 官方返回格式一致。
 	private Authentication buildStandardToken(RegisteredClient preRegistered, Map<String, Object> requestClaims) {
 		OAuth2ClientRegistration.Builder builder = OAuth2ClientRegistration.builder();
 

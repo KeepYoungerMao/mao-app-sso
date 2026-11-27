@@ -14,18 +14,16 @@ import org.springframework.security.oauth2.server.authorization.authentication.O
 import org.springframework.security.web.authentication.AuthenticationConverter;
 import org.springframework.util.StringUtils;
 
-/**
- * 公共客户端 refresh_token 请求的认证转换器。
- *
- * <p>SAS 官方的 {@code PublicClientAuthenticationConverter} 只识别
- * 「authorization_code + code_verifier」请求（{@code matchesPkceTokenRequest}），
- * refresh_token 请求没有 code_verifier，会因无法完成客户端认证而返回 401——
- * 这意味着公共客户端即便拿到 refresh token 也用不了。</p>
- *
- * <p>本转换器补上这个缺口：{@code grant_type=refresh_token} 且未携带任何客户端凭据
- * （无 Authorization 头、无 client_secret 参数）时，按 {@code client_id} 构造
- * 公共客户端认证令牌；其余情况返回 null，交给官方转换器处理。</p>
- */
+/// ## 公共客户端 refresh_token 请求的认证转换器
+///
+/// SAS 官方的 `PublicClientAuthenticationConverter` 只识别
+/// 「authorization_code + code_verifier」请求（`matchesPkceTokenRequest`），
+/// refresh_token 请求没有 code_verifier，会因无法完成客户端认证而返回 401——
+/// 这意味着公共客户端即便拿到 refresh token 也用不了。
+///
+/// 本转换器补上这个缺口：`grant_type=refresh_token` 且未携带任何客户端凭据
+/// （无 Authorization 头、无 client_secret 参数）时，按 `client_id` 构造
+/// 公共客户端认证令牌；其余情况返回 null，交给官方转换器处理。
 public final class PublicClientRefreshAuthenticationConverter implements AuthenticationConverter {
 
 	@Override

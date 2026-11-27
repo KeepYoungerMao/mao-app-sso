@@ -180,10 +180,10 @@ class ClientServiceTest extends IntegrationTestSupport {
 		query.setPageSize(2);
 
 		PageResult<ClientService.ClientDetail> first = this.clientService.pageClients(query, prefix);
-		assertThat(first.getTotal()).isEqualTo(3);
-		assertThat(first.getRecords()).hasSize(2);
+		assertThat(first.total()).isEqualTo(3);
+		assertThat(first.records()).hasSize(2);
 		// 审计字段随整页一起取回，说明没有逐条回查
-		assertThat(first.getRecords()).allSatisfy((row) -> {
+		assertThat(first.records()).allSatisfy((row) -> {
 			assertThat(row.client().getClientId()).startsWith(prefix);
 			assertThat(row.createdBy()).isNotBlank();
 			assertThat(row.createdAt()).isNotNull();
@@ -192,7 +192,7 @@ class ClientServiceTest extends IntegrationTestSupport {
 		});
 
 		query.setPageNum(2);
-		assertThat(this.clientService.pageClients(query, prefix).getRecords()).hasSize(1);
+		assertThat(this.clientService.pageClients(query, prefix).records()).hasSize(1);
 	}
 
 	@Test
@@ -212,7 +212,7 @@ class ClientServiceTest extends IntegrationTestSupport {
 			query.setPageNum(pageNum);
 			query.setPageSize(2);
 			this.clientService.pageClients(query, prefix)
-				.getRecords()
+				.records()
 				.forEach((row) -> collected.add(row.client().getClientId()));
 		}
 
@@ -238,7 +238,7 @@ class ClientServiceTest extends IntegrationTestSupport {
 		try {
 			PageQuery query = new PageQuery();
 			query.setPageSize(5);
-			assertThat(this.clientService.pageClients(query, prefix).getRecords()).hasSize(5);
+			assertThat(this.clientService.pageClients(query, prefix).records()).hasSize(5);
 		}
 		finally {
 			jdbcLogger.setLevel(previousLevel);

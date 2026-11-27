@@ -20,19 +20,16 @@ import org.springframework.security.oauth2.server.authorization.token.OAuth2Toke
 import com.mao.sso.auth.token.JwtClaimsCustomizer;
 import com.mao.sso.auth.token.PublicClientRefreshTokenGenerator;
 
-/**
- * Spring Authorization Server 基础设施配置。
- *
- * <h3>持久化策略</h3>
- * <ul>
- *   <li>RegisteredClient / Authorization / Consent 全部使用官方 JDBC 实现，
- *       表结构由 Flyway 迁移脚本管理（V2~V4），与官方 schema 完全一致；</li>
- *   <li>Access Token / ID Token 为 JWT（RS256 签名），私钥来自外部配置。</li>
- * </ul>
- *
- * <p>签名密钥（{@code JWKSource}）的加载与校验在 {@link JwkSourceConfig}，
- * 验签器在 {@code api.config.JwtDecoderConfig} —— 三者共用同一个 Bean，此处只负责用。</p>
- */
+/// ## Spring Authorization Server 基础设施配置
+///
+/// ### 持久化策略
+///
+/// - RegisteredClient / Authorization / Consent 全部使用官方 JDBC 实现，
+///   表结构由 Flyway 迁移脚本管理（V2~V4），与官方 schema 完全一致
+/// - Access Token / ID Token 为 JWT（RS256 签名），私钥来自外部配置
+///
+/// 签名密钥（`JWKSource`）的加载与校验在 [JwkSourceConfig]，
+/// 验签器在 `api.config.JwtDecoderConfig` —— 三者共用同一个 Bean，此处只负责用。
 @Configuration
 public class AuthorizationServerConfig {
 
@@ -51,14 +48,12 @@ public class AuthorizationServerConfig {
 			.build();
 	}
 
-	/**
-	 * 授权服务器 token 生成链。
-	 *
-	 * <p>若不定义本 bean，Spring Security 会构建官方默认链，其中
-	 * {@code OAuth2RefreshTokenGenerator} 对公共客户端（认证方式 none）不签发 refresh token——
-	 * MCP 客户端（全部是公共客户端）将拿不到 refresh token，access token 过期后只能重走浏览器授权。
-	 * 定义本 bean 后 {@code OAuth2ConfigurerUtils} 会优先采用容器中的这个生成器。</p>
-	 */
+	/// ## 授权服务器 token 生成链
+	///
+	/// 若不定义本 bean，Spring Security 会构建官方默认链，其中
+	/// `OAuth2RefreshTokenGenerator` 对公共客户端（认证方式 none）不签发 refresh token——
+	/// MCP 客户端（全部是公共客户端）将拿不到 refresh token，access token 过期后只能重走浏览器授权。
+	/// 定义本 bean 后 `OAuth2ConfigurerUtils` 会优先采用容器中的这个生成器。
 	@Bean
 	public OAuth2TokenGenerator<? extends OAuth2Token> authorizationServerTokenGenerator(
 			JWKSource<SecurityContext> jwkSource, JwtClaimsCustomizer jwtClaimsCustomizer) {
@@ -72,11 +67,9 @@ public class AuthorizationServerConfig {
 		return new DelegatingOAuth2TokenGenerator(jwtGenerator, accessTokenGenerator, refreshTokenGenerator);
 	}
 
-	/**
-	 * 授权记录服务：官方 JDBC 实现（表 oauth2_authorization），持久化授权码、Token 及其元数据。
-	 *
-	 * <p>注入的 {@code RegisteredClientRepository} 由 {@code domain.client.ClientRepositoryConfig} 提供。</p>
-	 */
+	/// 授权记录服务：官方 JDBC 实现（表 oauth2_authorization），持久化授权码、Token 及其元数据
+	///
+	/// 注入的 `RegisteredClientRepository` 由 `domain.client.ClientRepositoryConfig` 提供。
 	@Bean
 	public OAuth2AuthorizationService authorizationService(JdbcTemplate jdbcTemplate,
 			RegisteredClientRepository registeredClientRepository) {
@@ -84,9 +77,7 @@ public class AuthorizationServerConfig {
 				jdbcTemplate, registeredClientRepository);
 	}
 
-	/**
-	 * 授权同意记录服务：官方 JDBC 实现（表 oauth2_authorization_consent）。
-	 */
+	/// 授权同意记录服务：官方 JDBC 实现（表 oauth2_authorization_consent）
 	@Bean
 	public OAuth2AuthorizationConsentService authorizationConsentService(JdbcTemplate jdbcTemplate,
 			RegisteredClientRepository registeredClientRepository) {

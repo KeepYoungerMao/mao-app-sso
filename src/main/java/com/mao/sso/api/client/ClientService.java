@@ -1,18 +1,16 @@
 package com.mao.sso.api.client;
 
-import java.net.URI;
-import java.security.SecureRandom;
-import java.time.Instant;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Set;
-import java.util.UUID;
-
 import com.mao.sso.api.config.AdminApiProperties;
 import com.mao.sso.api.config.ClientTokenProperties;
+import com.mao.sso.domain.error.DuplicateResourceException;
+import com.mao.sso.domain.error.InvalidRequestException;
+import com.mao.sso.domain.error.OperationNotAllowedException;
+import com.mao.sso.domain.error.ResourceNotFoundException;
 import com.mao.sso.domain.mapper.PagingRegisteredClientRepository;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import com.mao.sso.domain.support.AuditContext;
+import com.mao.sso.domain.support.PageQuery;
+import com.mao.sso.domain.support.PageResult;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
@@ -23,32 +21,31 @@ import org.springframework.security.oauth2.server.authorization.settings.TokenSe
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
-import com.mao.sso.domain.support.AuditContext;
-import com.mao.sso.domain.support.PageQuery;
-import com.mao.sso.domain.support.PageResult;
-import com.mao.sso.domain.error.DuplicateResourceException;
-import com.mao.sso.domain.error.InvalidRequestException;
-import com.mao.sso.domain.error.OperationNotAllowedException;
-import com.mao.sso.domain.error.ResourceNotFoundException;
+import java.net.URI;
+import java.security.SecureRandom;
+import java.time.Instant;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
-/**
- * 客户端注册管理服务：创建、查询、更新、删除 OAuth 客户端。
- *
- * <p>所有客户端（无论静态/动态）统一通过此 Service 管理，
- * 数据全部写入 {@code oauth2_registered_client} 表（Spring Authorization Server 官方 schema）。</p>
- *
- * <p>读取全部走 {@link PagingRegisteredClientRepository}：列表 / 详情都是单条 SQL
- * （行映射委托给官方实现），不做「先查 id 再逐条 findByClientId」的 N+1 回查。
- * redirect_uri 反查（DCR）由 {@code auth.dcr.PreRegisteredClientProvider} 直接访问该仓库完成，
- * 不再经由本 Service 转接。</p>
- *
- * <p>审计字段（created_by / updated_by）不在官方 JDBC 实现负责范围内，
- * 由本类在 save 之后补一次 UPDATE 写入；时间字段依赖表默认值 {@code CURRENT_TIMESTAMP(6)}。</p>
- */
+/// ## 客户端注册管理服务
+///
+/// 创建、查询、更新、删除 OAuth 客户端。
+///
+/// 所有客户端（无论静态/动态）统一通过此 Service 管理，
+/// 数据全部写入 `oauth2_registered_client` 表（Spring Authorization Server 官方 schema）。
+///
+/// 读取全部走 [PagingRegisteredClientRepository]：列表 / 详情都是单条 SQL
+/// （行映射委托给官方实现），不做「先查 id 再逐条 findByClientId」的 N+1 回查。
+/// redirect_uri 反查（DCR）由 `auth.dcr.PreRegisteredClientProvider` 直接访问该仓库完成，
+/// 不再经由本 Service 转接。
+///
+/// 审计字段（created_by / updated_by）不在官方 JDBC 实现负责范围内，
+/// 由本类在 save 之后补一次 UPDATE 写入；时间字段依赖表默认值 `CURRENT_TIMESTAMP(6)`。
+@Slf4j
 @Service
 public class ClientService {
-
-	private static final Logger log = LoggerFactory.getLogger(ClientService.class);
 
 	private final PagingRegisteredClientRepository repository;
 
@@ -56,18 +53,18 @@ public class ClientService {
 
 	private final PasswordEncoder passwordEncoder;
 
-	/** 新建客户端时写入的默认 TokenSettings 快照（改配置不影响已存在的客户端）。 */
+	/// 新建客户端时写入的默认 TokenSettings 快照（改配置不影响已存在的客户端）
 	private final ClientTokenProperties tokenDefaults;
 
-	/**
-	 * 受保护的客户端（管理控制台自身）：禁止删除，否则将失去唯一的运维入口。
-	 *
-	 * <p>直接读 {@code sso.admin-api.client-id}，刻意不设默认值 —— 配置缺失时启动即失败，
-	 * 而不是静默退化成空串、让这条保护规则永久失效且无人察觉。</p>
-	 *
-	 * <p>注意：这是领域层唯一一处读管理 API 前缀的地方。改这个 key 名时要同步改这里，
-	 * 编译期不会报错。</p>
-	 */
+	/// ## 受保护的客户端（管理控制台自身）
+	///
+	/// 禁止删除，否则将失去唯一的运维入口。
+	///
+	/// 直接读 `sso.admin-api.client-id`，刻意不设默认值 —— 配置缺失时启动即失败，
+	/// 而不是静默退化成空串、让这条保护规则永久失效且无人察觉。
+	///
+	/// 注意：这是领域层唯一一处读管理 API 前缀的地方。改这个 key 名时要同步改这里，
+	/// 编译期不会报错。
 
 	private final AdminApiProperties adminApiProperties;
 
@@ -83,14 +80,14 @@ public class ClientService {
 		this.adminApiProperties = adminApiProperties;
 	}
 
-	/**
-	 * 创建新客户端。client_id 必须全局唯一。
-	 *
-	 * <p><b>项目约定：一个客户端只允许配置一个 redirect_uri。</b>参数刻意设计为单值而非集合，
-	 * 使违反约定在编译期就不可能发生，而不是等到运行时才校验。</p>
-	 *
-	 * @return 创建结果；机密客户端会带回一次性明文密钥（仅此一次可见）
-	 */
+	/// ## 创建新客户端
+	///
+	/// client_id 必须全局唯一。
+	///
+	/// **项目约定：一个客户端只允许配置一个 redirect_uri。**参数刻意设计为单值而非集合，
+	/// 使违反约定在编译期就不可能发生，而不是等到运行时才校验。
+	///
+	/// @return 创建结果；机密客户端会带回一次性明文密钥（仅此一次可见）
 	public CreatedClient createClient(String clientId, String clientName, String clientSecret,
 			List<String> authMethods, List<String> grantTypes, String redirectUri,
 			List<String> scopes, boolean requireConsent, boolean requireProofKey) {
@@ -169,13 +166,13 @@ public class ClientService {
 		return new CreatedClient(clientId, rawSecret);
 	}
 
-	/**
-	 * 更新客户端可变属性（名称、redirect_uri、scopes、授权确认与 PKCE 开关）。
-	 * client_id / client_secret / grant_types / 认证方式不在本方法内变更。
-	 *
-	 * <p>{@code redirectUri} 传 {@code null} 或空白表示「保持不变」；传入新值则**整条替换**
-	 * （由于约定每个客户端只有一条，替换而非追加，避免越改越多）。</p>
-	 */
+	/// ## 更新客户端可变属性
+	///
+	/// 更新名称、redirect_uri、scopes、授权确认与 PKCE 开关。
+	/// client_id / client_secret / grant_types / 认证方式不在本方法内变更。
+	///
+	/// `redirectUri` 传 `null` 或空白表示「保持不变」；传入新值则**整条替换**
+	/// （由于约定每个客户端只有一条，替换而非追加，避免越改越多）。
 	public void updateClient(String clientId, String clientName, String redirectUri, List<String> scopes,
 			Boolean requireConsent, Boolean requireProofKey) {
 
@@ -220,10 +217,9 @@ public class ClientService {
 		log.info("已更新 OAuth 客户端: clientId={}", clientId);
 	}
 
-	/**
-	 * 重新生成客户端密钥（仅适用于 confidential 客户端）。
-	 * @return 新密钥明文（仅此一次可见，请立即复制）
-	 */
+	/// ## 重新生成客户端密钥（仅适用于 confidential 客户端）
+	///
+	/// @return 新密钥明文（仅此一次可见，请立即复制）
 	public String regenerateSecret(String clientId) {
 		RegisteredClient client = this.repository.findByClientId(clientId);
 		if (client == null) {
@@ -239,12 +235,12 @@ public class ClientService {
 		return rawSecret;
 	}
 
-	/**
-	 * 删除客户端（直接从 oauth2_registered_client 表 DELETE）。
-	 *
-	 * <p>管理控制台自身客户端不允许删除，否则将失去唯一的运维入口。
-	 * 受保护的 client_id 来自 {@code sso.admin-api.client-id}。</p>
-	 */
+	/// ## 删除客户端
+	///
+	/// 直接从 oauth2_registered_client 表 DELETE。
+	///
+	/// 管理控制台自身客户端不允许删除，否则将失去唯一的运维入口。
+	/// 受保护的 client_id 来自 `sso.admin-api.client-id`。
 	public void deleteClient(String clientId) {
 		RegisteredClient client = this.repository.findByClientId(clientId);
 		if (client == null) {
@@ -257,13 +253,13 @@ public class ClientService {
 		log.info("已删除 OAuth 客户端: clientId={}", clientId);
 	}
 
-	/**
-	 * 客户端分页查询（按 client_id_issued_at 倒序，同秒并列时按主键兜底）。
-	 *
-	 * <p>单条 SQL 取回整页（含审计字段）：计数与取数据各一次查询，
-	 * 与页大小无关。返回 {@link ClientDetail} 而非 {@link RegisteredClient}，
-	 * 是因为列表页要展示 created_by / updated_at，逐条回查会退化成 3N 次查询。</p>
-	 */
+	/// ## 客户端分页查询
+	///
+	/// 按 client_id_issued_at 倒序，同秒并列时按主键兜底。
+	///
+	/// 单条 SQL 取回整页（含审计字段）：计数与取数据各一次查询，
+	/// 与页大小无关。返回 [ClientDetail] 而非 `RegisteredClient`，
+	/// 是因为列表页要展示 created_by / updated_at，逐条回查会退化成 3N 次查询。
 	public PageResult<ClientDetail> pageClients(PageQuery query, String keyword) {
 		long total;
 		if (!query.isRecount() && query.getLastHitCount() != null) {
@@ -282,7 +278,7 @@ public class ClientService {
 		return new PageResult<>(query.normalizedPageNum(), query.normalizedPageSize(), total, records);
 	}
 
-	/** 客户端详情（含审计字段）。 */
+	/// 客户端详情（含审计字段）
 	public ClientDetail requireDetail(String clientId) {
 		return this.repository.findRowByClientId(clientId)
 			.map(ClientDetail::from)
@@ -306,7 +302,7 @@ public class ClientService {
 		}
 	}
 
-	/** 生成 40+ 字符随机密钥 */
+	/// 生成 40+ 字符随机密钥
 	private static String generateRandomSecret() {
 		byte[] bytes = new byte[32];
 		new SecureRandom().nextBytes(bytes);
@@ -314,17 +310,17 @@ public class ClientService {
 				+ "-" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
 	}
 
-	/**
-	 * 校验回调地址未被其它客户端占用（<b>写入时拒绝</b>）。
-	 *
-	 * <p>与 DCR 运行时反查（{@code PreRegisteredClientProvider}）走同一个
-	 * {@link PagingRegisteredClientRepository#findClientIdByRedirectUri} 匹配查询，
-	 * 确保「写入时的冲突判定」与「运行时的反查判定」完全一致 —— 两者若各自实现，
-	 * 会出现写入时判定不冲突、但运行时反查命中另一个客户端的诡异情况。
-	 * 这里只需占用者的 {@code client_id}，不必回取整行。</p>
-	 *
-	 * <p>自身占用不算冲突（更新时回调地址保持不变是正常操作）。</p>
-	 */
+	/// ## 校验回调地址未被其它客户端占用
+	///
+	/// **写入时拒绝。**
+	///
+	/// 与 DCR 运行时反查（`PreRegisteredClientProvider`）走同一个
+	/// [PagingRegisteredClientRepository#findClientIdByRedirectUri] 匹配查询，
+	/// 确保「写入时的冲突判定」与「运行时的反查判定」完全一致 —— 两者若各自实现，
+	/// 会出现写入时判定不冲突、但运行时反查命中另一个客户端的诡异情况。
+	/// 这里只需占用者的 `client_id`，不必回取整行。
+	///
+	/// 自身占用不算冲突（更新时回调地址保持不变是正常操作）。
 	private void ensureRedirectUriAvailable(String clientId, String redirectUri) {
 		String occupierId = this.repository.findClientIdByRedirectUri(redirectUri).orElse(null);
 		if (occupierId != null && !occupierId.equals(clientId)) {
@@ -333,15 +329,13 @@ public class ClientService {
 		}
 	}
 
-	/**
-	 * 校验并归一化回调地址。
-	 *
-	 * <p><b>项目约定：一个客户端只允许一个 redirect_uri</b>，因此空白值直接拒绝。</p>
-	 *
-	 * <p>必须显式拒绝含逗号的 URI：{@code oauth2_registered_client.redirect_uris} 是
-	 * <b>逗号分隔</b>字符串（SAS 官方 JDBC 实现的存储格式），一个含逗号的地址写入后
-	 * 会被反序列化成两个回调，等于从存储层绕过「一个客户端一个回调」的约定。</p>
-	 */
+	/// ## 校验并归一化回调地址
+	///
+	/// **项目约定：一个客户端只允许一个 redirect_uri**，因此空白值直接拒绝。
+	///
+	/// 必须显式拒绝含逗号的 URI：`oauth2_registered_client.redirect_uris` 是
+	/// **逗号分隔**字符串（SAS 官方 JDBC 实现的存储格式），一个含逗号的地址写入后
+	/// 会被反序列化成两个回调，等于从存储层绕过「一个客户端一个回调」的约定。
 	private static String requireSingleRedirectUri(String clientId, String redirectUri) {
 		if (!StringUtils.hasText(redirectUri)) {
 			throw new InvalidRequestException("客户端 " + clientId + " 必须配置一个 redirect_uri");
@@ -370,16 +364,14 @@ public class ClientService {
 		return trimmed;
 	}
 
-	/**
-	 * 客户端创建结果。
-	 *
-	 * @param clientId 客户端标识
-	 * @param clientSecret 一次性明文密钥（公共客户端为 null）
-	 */
+	/// ## 客户端创建结果
+	///
+	/// @param clientId 客户端标识
+	/// @param clientSecret 一次性明文密钥（公共客户端为 null）
 	public record CreatedClient(String clientId, String clientSecret) {
 	}
 
-	/** 客户端详情：注册信息 + 审计信息。 */
+	/// 客户端详情：注册信息 + 审计信息
 	public record ClientDetail(RegisteredClient client, String createdBy, Instant createdAt, String updatedBy,
 			Instant updatedAt) {
 

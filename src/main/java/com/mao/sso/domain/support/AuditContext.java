@@ -5,14 +5,12 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.util.StringUtils;
 
-/**
- * 审计上下文：解析当前操作人标识（写入 created_by / updated_by）。
- *
- * <p>来源：{@link SecurityContextHolder} —— 表单登录会话或管理 API 的 JWT 认证
- * （JWT 的 {@code sub} 即用户名，{@code auth.getName()} 直接返回）。</p>
- *
- * <p>无认证上下文（启动初始化、定时任务）时统一记为 {@value #SYSTEM_USER}。</p>
- */
+/// ## 审计上下文：解析当前操作人标识（写入 created_by / updated_by）
+///
+/// 来源：[SecurityContextHolder] —— 表单登录会话或管理 API 的 JWT 认证
+/// （JWT 的 `sub` 即用户名，`auth.getName()` 直接返回）。
+///
+/// 无认证上下文（启动初始化、定时任务）时统一记为 `system`。
 public final class AuditContext {
 
 	public static final String SYSTEM_USER = "system";

@@ -1,10 +1,8 @@
 package com.mao.sso.auth.token;
 
-import java.util.ArrayList;
-import java.util.List;
-
+import com.mao.sso.api.user.UserService;
+import com.mao.sso.domain.account.User;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.oauth2.core.oidc.OidcScopes;
 import org.springframework.security.oauth2.core.oidc.endpoint.OidcParameterNames;
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
@@ -12,30 +10,26 @@ import org.springframework.security.oauth2.server.authorization.token.JwtEncodin
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenCustomizer;
 import org.springframework.stereotype.Component;
 
-import com.mao.sso.domain.account.User;
-import com.mao.sso.api.user.UserService;
+import java.util.ArrayList;
+import java.util.List;
 
-/**
- * JWT Claims 定制：为 Access Token 与 ID Token 添加最小化业务 Claims。
- *
- * <ul>
- *   <li>Access Token：{@code roles}（用户角色 code 列表，如 {@code ["admin"]}，
- *       供资源服务器/管理 API 做授权——本项目<b>按角色授权，不按 scope</b>）；</li>
- *   <li>ID Token：{@code name}、{@code preferred_username}。{@code sub} 由框架设置为用户名。</li>
- * </ul>
- *
- * <p>本项目只定义 {@code openid} / {@code profile} 两个 scope，{@code profile} 决定
- * ID Token 是否携带 {@code name} / {@code preferred_username}（由框架的 scope 裁剪负责），
- * 因此这里不需要额外按 scope 分支。</p>
- *
- * <p>Principal 为 Spring Security 内置 {@link UserDetails}（授权记录持久化要求），
- * 业务属性（id/email/displayName）按用户名经 {@code UserService} 查询补充。</p>
- *
- * <p>UserInfo 端点的默认实现从 ID Token Claims 派生并按 scope 过滤，
- * 因此无需单独实现 UserInfo 映射器。</p>
- *
- * <p>安全约束：绝不写入密码、密码哈希或其他敏感个人信息。</p>
- */
+/// ## JWT Claims 定制：为 Access Token 与 ID Token 添加最小化业务 Claims
+///
+/// - Access Token：`roles`（用户角色 code 列表，如 `["admin"]`，
+///   供资源服务器/管理 API 做授权——本项目**按角色授权，不按 scope**）
+/// - ID Token：`name`、`preferred_username`。`sub` 由框架设置为用户名
+///
+/// 本项目只定义 `openid` / `profile` 两个 scope，`profile` 决定
+/// ID Token 是否携带 `name` / `preferred_username`（由框架的 scope 裁剪负责），
+/// 因此这里不需要额外按 scope 分支。
+///
+/// Principal 为 Spring Security 内置 `UserDetails`（授权记录持久化要求），
+/// 业务属性（id/email/displayName）按用户名经 `UserService` 查询补充。
+///
+/// UserInfo 端点的默认实现从 ID Token Claims 派生并按 scope 过滤，
+/// 因此无需单独实现 UserInfo 映射器。
+///
+/// 安全约束：绝不写入密码、密码哈希或其他敏感个人信息。
 @Component
 public class JwtClaimsCustomizer implements OAuth2TokenCustomizer<JwtEncodingContext> {
 

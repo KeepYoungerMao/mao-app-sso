@@ -30,26 +30,23 @@ import com.mao.sso.domain.mapper.RoleMapper;
 import com.mao.sso.domain.mapper.UserMapper;
 import com.mao.sso.domain.mapper.UserRoleRow;
 
-/**
- * 用户业务逻辑（基于 MyBatis Mapper）。
- *
- * <p>职责边界：</p>
- * <ul>
- *   <li>只做业务规则与事务边界，SQL 全部在 {@code resources/mapper/*.xml}；</li>
- *   <li>密码一律 Argon2id 哈希后落库，明文仅在返回给调用方的那一次出现；</li>
- *   <li>审计字段由 {@link AuditContext} 解析当前操作人后显式写入。</li>
- * </ul>
- *
- * <p>最后管理员保护：删除 / 停用 / 锁定操作前会统计「其余启用且未锁定的管理员」数量，
- * 为 0 时拒绝执行，避免系统失去可登录的管理员。</p>
- */
+/// ## 用户业务逻辑（基于 MyBatis Mapper）
+///
+/// 职责边界：
+///
+/// - 只做业务规则与事务边界，SQL 全部在 `resources/mapper/*.xml`
+/// - 密码一律 Argon2id 哈希后落库，明文仅在返回给调用方的那一次出现
+/// - 审计字段由 [AuditContext] 解析当前操作人后显式写入
+///
+/// 最后管理员保护：删除 / 停用 / 锁定操作前会统计「其余启用且未锁定的管理员」数量，
+/// 为 0 时拒绝执行，避免系统失去可登录的管理员。
 @Service
 public class UserService {
 
-	/** 默认业务角色：普通客户（角色 code 即业务标识，小写）。 */
+	/// 默认业务角色：普通客户（角色 code 即业务标识，小写）
 	public static final String ROLE_CUSTOMER = "customer";
 
-	/** 管理员角色：可访问管理 API。 */
+	/// 管理员角色：可访问管理 API
 	public static final String ROLE_ADMIN = "admin";
 
 	private final UserMapper userMapper;
@@ -71,25 +68,23 @@ public class UserService {
 		return this.userMapper.findByUsername(username);
 	}
 
-	/**
-	 * 按用户名查询并填充角色，不存在返回空。
-	 *
-	 * <p>与 {@link #findByUsername(String)} 的区别是带角色（多一次 join），
-	 * 供签发 Token 时读取 {@code roles} claim 使用。同样是为了让调用方不必
-	 * 直接依赖 {@code mapper} 子包。</p>
-	 */
+	/// ## 按用户名查询并填充角色
+	///
+	/// 不存在返回空。
+	///
+	/// 与 [findByUsername] 的区别是带角色（多一次 join），
+	/// 供签发 Token 时读取 `roles` claim 使用。同样是为了让调用方不必
+	/// 直接依赖 `mapper` 子包。
 	@Transactional(readOnly = true)
 	public Optional<User> findByUsernameWithRoles(String username) {
 		return this.userMapper.findByUsernameWithRoles(username);
 	}
 
-	/**
-	 * 登录查询：用户名或邮箱均可，结果带角色。
-	 *
-	 * <p>入参归一化（trim、null 转空）在这里做，调用方不需要重复处理。
-	 * 供认证服务器构造 {@code UserDetails} 使用 —— 调用方因此不必直接依赖
-	 * {@code mapper} 子包，持久层实现细节不会漏到接口层。</p>
-	 */
+	/// ## 登录查询：用户名或邮箱均可，结果带角色
+	///
+	/// 入参归一化（trim、null 转空）在这里做，调用方不需要重复处理。
+	/// 供认证服务器构造 `UserDetails` 使用 —— 调用方因此不必直接依赖
+	/// `mapper` 子包，持久层实现细节不会漏到接口层。
 	@Transactional(readOnly = true)
 	public Optional<User> findByIdentifier(String identifier) {
 		String normalized = (identifier == null) ? "" : identifier.trim();
@@ -97,14 +92,14 @@ public class UserService {
 				: this.userMapper.findByIdentifierWithRoles(normalized);
 	}
 
-	/** 按用户名查询并填充角色（登录、详情使用）。 */
+	/// 按用户名查询并填充角色（登录、详情使用）
 	@Transactional(readOnly = true)
 	public User requireUser(String username) {
 		return this.userMapper.findByUsernameWithRoles(username)
 			.orElseThrow(() -> new ResourceNotFoundException("用户不存在: " + username));
 	}
 
-	/** 按主键查询并填充角色。 */
+	/// 按主键查询并填充角色
 	@Transactional(readOnly = true)
 	public User requireById(Integer id) {
 		return this.userMapper.findByIdWithRoles(id)
@@ -116,11 +111,9 @@ public class UserService {
 		return this.userMapper.findAllWithRoles();
 	}
 
-	/**
-	 * 用户分页查询。
-	 *
-	 * <p>两段式组装：先分页查主表（避免 join + limit 截断角色行），再按 user_id 批量查角色。</p>
-	 */
+	/// ## 用户分页查询
+	///
+	/// 两段式组装：先分页查主表（避免 join + limit 截断角色行），再按 user_id 批量查角色。
 	@Transactional(readOnly = true)
 	public PageResult<User> pageUsers(PageQuery query, String keyword, Boolean enabled, Boolean locked) {
 		long total;
@@ -160,20 +153,16 @@ public class UserService {
 
 	// ==================== 创建 ====================
 
-	/**
-	 * 创建用户（指定明文密码）。
-	 *
-	 * <p>用于启动初始化与测试；管理端创建请用 {@link #createUserByAdmin}（密码由服务端生成）。</p>
-	 */
+	/// ## 创建用户（指定明文密码）
+	///
+	/// 用于启动初始化与测试；管理端创建请用 [createUserByAdmin]（密码由服务端生成）。
 	@Transactional
 	public User createUser(String username, String email, String rawPassword, String displayName,
 			Collection<String> roleCodes) {
 		return doCreateUser(username, email, null, null, rawPassword, displayName, roleCodes, false);
 	}
 
-	/**
-	 * 管理员创建用户：服务端生成随机密码，返回明文一次，并置「下次登录需改密」。
-	 */
+	/// ## 管理员创建用户：服务端生成随机密码，返回明文一次，并置「下次登录需改密」
 	@Transactional
 	public CreatedUser createUserByAdmin(String username, String email, String displayName, String phone,
                                          String avatar, Collection<String> roleCodes) {
@@ -232,7 +221,7 @@ public class UserService {
 		this.userMapper.updateProfile(id, email, phone, avatar, finalDisplayName, AuditContext.currentUser());
 	}
 
-	/** 管理员指定新密码：视为已完成改密，清除「必须改密」标记。 */
+	/// 管理员指定新密码：视为已完成改密，清除「必须改密」标记
 	@Transactional
 	public void changePassword(Integer id, String rawPassword) {
 		requireExisting(id);
@@ -241,9 +230,7 @@ public class UserService {
 				AuditContext.currentUser());
 	}
 
-	/**
-	 * 重置密码：服务端生成随机密码，返回明文一次，并置「下次登录需改密」。
-	 */
+	/// ## 重置密码：服务端生成随机密码，返回明文一次，并置「下次登录需改密」
 	@Transactional
 	public String resetPassword(Integer id) {
 		requireExisting(id);
@@ -280,14 +267,14 @@ public class UserService {
 		this.userMapper.updateStatus(id, user.isEnabled(), locked, AuditContext.currentUser());
 	}
 
-	/** 密码续期：{@code expiredAt} 为空表示永不过期。 */
+	/// 密码续期：`expiredAt` 为空表示永不过期
 	@Transactional
 	public void renewCredentials(Integer id, Instant expiredAt) {
 		requireExisting(id);
 		this.userMapper.updateCredentialsExpiredAt(id, expiredAt, AuditContext.currentUser());
 	}
 
-	/** 角色绑定：全量替换。 */
+	/// 角色绑定：全量替换
 	@Transactional
 	public void bindRoles(Integer id, Collection<String> roleCodes) {
 		requireExisting(id);
@@ -299,7 +286,7 @@ public class UserService {
 		}
 	}
 
-	/** 物理删除用户（user_roles 由外键 ON DELETE CASCADE 清理）。 */
+	/// 物理删除用户（user_roles 由外键 ON DELETE CASCADE 清理）
 	@Transactional
 	public void deleteUser(Integer id) {
 		User user = requireExisting(id);
@@ -309,7 +296,7 @@ public class UserService {
 		this.userMapper.deleteById(id);
 	}
 
-	/** 记录登录时间（登录成功时调用，不参与审计字段）。 */
+	/// 记录登录时间（登录成功时调用，不参与审计字段）
 	@Transactional
 	public void recordLogin(String username) {
 		this.userMapper.findByUsername(username)
