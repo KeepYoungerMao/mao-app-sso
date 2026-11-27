@@ -48,9 +48,9 @@ spring:
         # TLS 双向认证：只有服务器端配置了 REQUIRE X509 才需要 client-keystore；
         # 单向 TLS（只验服务器）仅用 truststore 即可。
         # 【生产】证书库必须在仓库外，按实际挂载点改路径；密码不要写进仓库
-        trustCertificateKeyStoreUrl: file:D:/certs/mysql/truststore.p12
+        trustCertificateKeyStoreUrl: file:C:/environment/ref/mysql-certs/truststore.p12
         trustCertificateKeyStorePassword: maoappsso
-        clientCertificateKeyStoreUrl: file:D:/certs/mysql/client-keystore.p12
+        clientCertificateKeyStoreUrl: file:C:/environment/ref/mysql-certs/client-keystore.p12
         clientCertificateKeyStorePassword: maoappsso
 
   flyway:
@@ -103,7 +103,7 @@ sso:
   # location 一旦有值就一定会去加载，文件不存在直接启动失败（不存在「找不到就回退」）。
   # 生成 / 重建：运行 com.mao.sso.tools.JwkGenerator（无命令行参数）
   jwk:
-    location: file:D:/certs/sso-jwk/jwk-set.json
+    location: file:C:/environment/ref/mao-sso-jwk/jwk-set.json
     # 仅当 location 指向 .p12 / .jks keystore 时才使用；明文 JSON 不需要密码
     password: ""
     # location 为空时是否允许临时密钥

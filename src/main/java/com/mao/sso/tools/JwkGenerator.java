@@ -41,7 +41,7 @@ import com.nimbusds.jose.jwk.RSAKey;
 public final class JwkGenerator {
 
 	/** 输出目录（本机固定路径，不接受命令行参数覆盖）。 */
-	private static final Path OUTPUT_DIR = Path.of("D:/certs/sso-jwk");
+	private static final Path OUTPUT_DIR = Path.of("C:/environment/mao-sso-jwk");
 
 	/** 输出文件名，{@code SSO_JWK_LOCATION} 指向这里。 */
 	private static final String OUTPUT_FILENAME = "jwk-set.json";

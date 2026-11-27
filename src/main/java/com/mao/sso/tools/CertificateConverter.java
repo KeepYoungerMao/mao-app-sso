@@ -223,7 +223,7 @@ public final class CertificateConverter {
     public static void main(String[] args) {
         // 证书不放在仓库里：pem 与 p12 统一放在本机目录，由 application.yml 的
         // SSO_DB_TRUSTSTORE_URL / SSO_DB_KEYSTORE_URL 指向
-        Path certsDir = Paths.get("D:/certs/mysql");
+        Path certsDir = Paths.get("C:\\environment\\mysql-certs");
 
         // 1. 生成 truststore
         builder()
