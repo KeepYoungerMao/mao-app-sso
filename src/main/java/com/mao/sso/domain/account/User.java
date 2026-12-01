@@ -1,12 +1,12 @@
 package com.mao.sso.domain.account;
 
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
-
 import com.mao.sso.domain.support.BaseEntity;
 import lombok.Getter;
 import lombok.Setter;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 
 /// ## 用户领域对象（纯 POJO，由 MyBatis 映射）
 ///
@@ -53,6 +53,9 @@ public class User extends BaseEntity {
 	private boolean accountLocked = false;
 
 	private boolean accountExpired = false;
+
+	/// 登录锁定到期时间（暴力破解防护），NULL 表示未锁定
+	private Instant lockedAt;
 
 	/// 上次登录时间（可空）
 	private Instant lastLoginAt;

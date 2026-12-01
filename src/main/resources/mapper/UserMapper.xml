@@ -18,6 +18,7 @@
         <result column="last_login_at" property="lastLoginAt"/>
         <result column="must_change_password" property="mustChangePassword"/>
         <result column="credentials_expired_at" property="credentialsExpiredAt"/>
+        <result column="locked_at" property="lockedAt"/>
         <result column="created_by" property="createdBy"/>
         <result column="updated_by" property="updatedBy"/>
         <result column="created_at" property="createdAt"/>
@@ -37,7 +38,7 @@
     <sql id="userColumns">
         u.id, u.username, u.email, u.phone, u.avatar, u.password_hash, u.display_name,
         u.enabled, u.account_locked, u.account_expired, u.last_login_at,
-        u.must_change_password, u.credentials_expired_at,
+        u.must_change_password, u.credentials_expired_at, u.locked_at,
         u.created_by, u.updated_by, u.created_at, u.updated_at
     </sql>
 
@@ -215,6 +216,14 @@
 
     <update id="updateLastLoginAt">
         UPDATE users SET last_login_at = #{lastLoginAt} WHERE id = #{id}
+    </update>
+
+    <update id="updateLockedAt">
+        UPDATE users
+        SET locked_at = #{lockedAt},
+            updated_by = #{updatedBy},
+            updated_at = CURRENT_TIMESTAMP(6)
+        WHERE id = #{id}
     </update>
 
     <delete id="deleteById">

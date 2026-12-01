@@ -70,6 +70,10 @@ public interface UserMapper {
 
 	int updateLastLoginAt(@Param("id") Integer id, @Param("lastLoginAt") Instant lastLoginAt);
 
+	/// 更新登录锁定到期时间（暴力破解防护）。lockedAt 为 NULL 表示解锁
+	int updateLockedAt(@Param("id") Integer id, @Param("lockedAt") Instant lockedAt,
+			@Param("updatedBy") String updatedBy);
+
 	int deleteById(@Param("id") Integer id);
 
 	int deleteUserRoles(@Param("userId") Integer userId);

@@ -37,6 +37,7 @@ CREATE TABLE users (
     enabled               BOOLEAN      NOT NULL DEFAULT TRUE,
     account_locked        BOOLEAN      NOT NULL DEFAULT FALSE,
     account_expired       BOOLEAN      NOT NULL DEFAULT FALSE,
+    locked_at             TIMESTAMP(6) NULL,
     last_login_at         TIMESTAMP(6) NULL,
     must_change_password  BOOLEAN      NOT NULL DEFAULT FALSE,
     credentials_expired_at TIMESTAMP(6) NULL,

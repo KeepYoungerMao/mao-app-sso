@@ -1,5 +1,6 @@
 package com.mao.sso.auth.config;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -33,6 +34,8 @@ public class SsoProperties {
 	private final Dcr dcr = new Dcr();
 
 	private final Metadata metadata = new Metadata();
+
+	private final BruteForce bruteForce = new BruteForce();
 
 	/// JWT 签名密钥配置
 	@Getter
@@ -118,6 +121,46 @@ public class SsoProperties {
 
 		/// CORS 允许的来源列表；`*` 表示任意来源
 		private List<String> corsAllowedOrigins = new ArrayList<>(List.of("*"));
+
+	}
+
+	/// ## 登录暴力破解防护配置
+	@Getter
+	@Setter
+	public static class BruteForce {
+
+		/// 是否启用暴力破解防护
+		private boolean enabled = true;
+
+		/// 最大连续失败次数，达到后临时锁定
+		private int maxAttempts = 5;
+
+		/// 锁定时长，到期自动解除
+		private Duration lockDuration = Duration.ofMinutes(15);
+
+		private final RateLimit rateLimit = new RateLimit();
+
+	}
+
+	/// ## IP 令牌桶限流参数
+	@Getter
+	@Setter
+	public static class RateLimit {
+
+		/// 桶容量 = 最大瞬时并发请求数
+		private int bucketCapacity = 5;
+
+		/// 每次补充的 token 数
+		private int refillTokens = 1;
+
+		/// 补充间隔（秒）
+		private int refillSeconds = 3;
+
+		/// Caffeine 缓存最多追踪的 IP 数
+		private int cacheMaxSize = 10000;
+
+		/// Caffeine 缓存不活跃过期时间（秒）
+		private int cacheExpireSeconds = 120;
 
 	}
 

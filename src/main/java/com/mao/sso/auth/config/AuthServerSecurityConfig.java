@@ -1,17 +1,17 @@
 package com.mao.sso.auth.config;
 
-import java.io.IOException;
-import java.util.List;
-import java.util.Set;
-
+import com.mao.sso.auth.dcr.DcrRateLimiter;
+import com.mao.sso.auth.dcr.PreRegisteredClientProvider;
+import com.mao.sso.auth.filter.CustomSchemeRedirectFilter;
+import com.mao.sso.auth.token.PublicClientRefreshAuthenticationConverter;
+import com.mao.sso.auth.token.PublicClientRefreshAuthenticationProvider;
+import com.mao.sso.domain.mapper.PagingRegisteredClientRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-
+import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
@@ -29,20 +29,12 @@ import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
-import org.springframework.web.cors.CorsConfiguration;
-import org.springframework.web.cors.CorsConfigurationSource;
-import org.springframework.web.cors.CorsProcessor;
-import org.springframework.web.cors.CorsUtils;
-import org.springframework.web.cors.DefaultCorsProcessor;
-import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.web.cors.*;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-import com.mao.sso.auth.dcr.DcrRateLimiter;
-import com.mao.sso.auth.dcr.PreRegisteredClientProvider;
-import com.mao.sso.auth.filter.CustomSchemeRedirectFilter;
-import com.mao.sso.auth.token.PublicClientRefreshAuthenticationConverter;
-import com.mao.sso.auth.token.PublicClientRefreshAuthenticationProvider;
-import com.mao.sso.domain.mapper.PagingRegisteredClientRepository;
+import java.io.IOException;
+import java.util.List;
+import java.util.Set;
 
 import static org.springframework.security.config.Customizer.withDefaults;
 
@@ -61,11 +53,10 @@ import static org.springframework.security.config.Customizer.withDefaults;
 /// 无 `Accept` 头的程序调用必须走 SAS 默认的 401，只有明确是浏览器导航
 /// （`Accept` 含 `text/html`）时才跳登录页。门户链正好相反：无法判定时按页面处理。
 /// 因此两条链不能共用同一个 `RequestKindResolver` 分支。
+@Slf4j
 @Configuration
 @EnableWebSecurity
 public class AuthServerSecurityConfig {
-
-	private static final Logger log = LoggerFactory.getLogger(AuthServerSecurityConfig.class);
 
 	static final String LOGIN_PAGE = "/login";
 

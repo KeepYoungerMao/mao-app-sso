@@ -1,6 +1,7 @@
 package com.mao.sso.auth.login;
 
 import com.mao.sso.api.user.UserService;
+import com.mao.sso.domain.mapper.UserMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
@@ -37,8 +38,15 @@ public class LoginSuccessHandler extends SavedRequestAwareAuthenticationSuccessH
 
 	private final UserService userService;
 
-	public LoginSuccessHandler(UserService userService) {
+	private final LoginAttemptService attemptService;
+
+	private final UserMapper userMapper;
+
+	public LoginSuccessHandler(UserService userService, LoginAttemptService attemptService,
+			UserMapper userMapper) {
 		this.userService = userService;
+		this.attemptService = attemptService;
+		this.userMapper = userMapper;
 		setDefaultTargetUrl("/");
 		setAlwaysUseDefaultTargetUrl(false);
 		setRequestCache(this.requestCache);
@@ -55,6 +63,8 @@ public class LoginSuccessHandler extends SavedRequestAwareAuthenticationSuccessH
 			targetUrl = "/";
 		}
 		recordLogin(authentication);
+		// 暴力破解防护：登录成功后清除失败计数与锁定状态
+		clearLoginAttempts(authentication);
 		// must_change_password 是「软」标记：不阻断登录，但在没有待恢复的授权请求时
 		// 引导用户先去改密，避免初始密码被长期沿用。
 		if ("/".equals(targetUrl) && mustChangePassword(authentication)) {
@@ -72,6 +82,20 @@ public class LoginSuccessHandler extends SavedRequestAwareAuthenticationSuccessH
 		}
 		catch (RuntimeException ex) {
 			log.warn("记录登录时间失败: username={} reason={}", authentication.getName(), ex.getMessage());
+		}
+	}
+
+	/// 登录成功后清除暴力破解防护的失败计数与 DB 锁定标记
+	private void clearLoginAttempts(Authentication authentication) {
+		String username = authentication.getName();
+		this.attemptService.clearAttempts(username);
+		try {
+			this.userMapper.findByUsername(username).ifPresent((user) -> {
+				this.userMapper.updateLockedAt(user.getId(), null, username);
+			});
+		}
+		catch (Exception e) {
+			log.warn("清除 DB locked_at 异常: username={}", username, e);
 		}
 	}
 

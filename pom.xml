@@ -35,6 +35,7 @@
 	</properties>
 
 	<dependencies>
+
 		<!-- Web 层：Spring Boot 4 起 starter-web 更名为 starter-webmvc -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -95,6 +96,25 @@
 			<groupId>com.mysql</groupId>
 			<artifactId>mysql-connector-j</artifactId>
 			<scope>runtime</scope>
+		</dependency>
+
+		<!-- Redis：分布式缓存，用于登录暴力破解防护的跨 Pod 失败计数 -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-data-redis</artifactId>
+		</dependency>
+
+		<!-- Bucket4j：令牌桶限流，用于 POST /login 的 IP 级别并发控制 -->
+		<dependency>
+			<groupId>com.bucket4j</groupId>
+			<artifactId>bucket4j_jdk17-core</artifactId>
+			<version>8.23.0</version>
+		</dependency>
+
+		<!-- Caffeine：高性能本地缓存，用于 IP → Bucket 映射的生命周期管理 -->
+		<dependency>
+			<groupId>com.github.ben-manes.caffeine</groupId>
+			<artifactId>caffeine</artifactId>
 		</dependency>
 
 		<!-- BouncyCastle：Spring Security 7 的 Argon2PasswordEncoder 基于 BC 实现，

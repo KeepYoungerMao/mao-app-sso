@@ -1,6 +1,8 @@
 package com.mao.sso.auth.login;
 
+import com.mao.sso.api.user.UserService;
 import org.jspecify.annotations.NonNull;
+import org.springframework.security.authentication.LockedException;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.User;
@@ -10,7 +12,7 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.mao.sso.api.user.UserService;
+import java.time.Instant;
 
 /// ## 基于数据库的 UserDetailsService。用户名或邮箱均可登录
 ///
@@ -47,7 +49,12 @@ public class UserDetailsServiceImpl implements UserDetailsService {
 	@Transactional(readOnly = true)
 	public UserDetails loadUserByUsername(@NonNull String username) throws UsernameNotFoundException {
 		return this.userService.findByIdentifier(username)
-			.map((user) -> User.withUsername(user.getUsername())
+			.map((user) -> {
+				// 暴力破解防护：DB locked_at 兜底（Redis key 丢失/重启后仍能拦截锁定期间登录）
+				if (user.getLockedAt() != null && user.getLockedAt().isAfter(Instant.now())) {
+					throw new LockedException("账户已被临时锁定，请稍后重试");
+				}
+				return User.withUsername(user.getUsername())
 				.password(user.getPasswordHash())
 				.disabled(!user.isEnabled())
 				.accountLocked(user.isAccountLocked())
@@ -59,7 +66,8 @@ public class UserDetailsServiceImpl implements UserDetailsService {
 					.map((code) -> (GrantedAuthority) new SimpleGrantedAuthority(
 							"ROLE_" + code.toUpperCase(java.util.Locale.ROOT)))
 					.toList())
-				.build())
+				.build();
+				})
 			.orElseThrow(() -> new UsernameNotFoundException("用户不存在或凭据无效"));
 	}
 

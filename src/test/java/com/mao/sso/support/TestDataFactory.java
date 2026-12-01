@@ -1,12 +1,6 @@
 package com.mao.sso.support;
 
-import java.time.Duration;
-import java.util.LinkedHashSet;
-import java.util.Set;
-import java.util.UUID;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import com.mao.sso.api.user.UserService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
@@ -15,14 +9,15 @@ import org.springframework.security.oauth2.server.authorization.client.Registere
 import org.springframework.security.oauth2.server.authorization.settings.ClientSettings;
 import org.springframework.security.oauth2.server.authorization.settings.TokenSettings;
 
-import com.mao.sso.api.user.UserService;
+import java.time.Duration;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * 测试数据工厂：创建测试用户与 OAuth 客户端（每次测试使用唯一标识，互不干扰）。
  */
 public final class TestDataFactory {
-
-	private static final Logger log = LoggerFactory.getLogger(TestDataFactory.class);
 
 	private TestDataFactory() {
 	}

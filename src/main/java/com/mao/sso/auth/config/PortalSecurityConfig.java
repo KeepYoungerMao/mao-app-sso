@@ -11,6 +11,7 @@ import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
@@ -18,6 +19,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import com.mao.sso.auth.filter.LoginRateLimitFilter;
 import com.mao.sso.auth.login.LoginFailureHandler;
 import com.mao.sso.auth.login.LoginSuccessHandler;
 import com.mao.sso.domain.error.ErrorCode;
@@ -65,6 +67,8 @@ public class PortalSecurityConfig {
 
 	private final LoginFailureHandler loginFailureHandler;
 
+	private final LoginRateLimitFilter loginRateLimitFilter;
+
 	private final RequestKindResolver requestKindResolver;
 
 	private final JsonErrorWriter jsonErrorWriter;
@@ -73,11 +77,13 @@ public class PortalSecurityConfig {
 
 	public PortalSecurityConfig(LoginSuccessHandler loginSuccessHandler,
 						  LoginFailureHandler loginFailureHandler,
+						  LoginRateLimitFilter loginRateLimitFilter,
 						  RequestKindResolver requestKindResolver,
 						  JsonErrorWriter jsonErrorWriter,
 						  @Value("${sso.hsts-enabled:false}") boolean hstsEnabled) {
 		this.loginSuccessHandler = loginSuccessHandler;
 		this.loginFailureHandler = loginFailureHandler;
+		this.loginRateLimitFilter = loginRateLimitFilter;
 		this.requestKindResolver = requestKindResolver;
 		this.jsonErrorWriter = jsonErrorWriter;
 		this.hstsEnabled = hstsEnabled;
@@ -87,6 +93,8 @@ public class PortalSecurityConfig {
 	@Bean
 	@Order(3)
 	SecurityFilterChain defaultSecurityFilterChain(HttpSecurity http) {
+		// 登录限流过滤器：在认证之前拦截 POST /login，做 IP 令牌桶 + Redis 锁定检查
+		http.addFilterBefore(this.loginRateLimitFilter, UsernamePasswordAuthenticationFilter.class);
 		http.authorizeHttpRequests((authorize) -> authorize
 			.requestMatchers("/", LOGIN_PAGE, "/logout-success", "/error", "/css/**", "/js/**", "/favicon.ico",
 					"/webjars/**")

@@ -1,16 +1,14 @@
 package com.mao.sso.support;
 
+import lombok.extern.slf4j.Slf4j;
+import org.flywaydb.core.Flyway;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
-
-import org.flywaydb.core.Flyway;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 
 /**
  * 集成测试基类。
@@ -27,9 +25,8 @@ import org.springframework.test.context.DynamicPropertySource;
  * <p><b>安全护栏</b>：启动前会执行 Flyway {@code clean + migrate} 重置库结构，
  * 因此要求 URL 中的库名必须包含 {@code test}，防止误连开发/生产库造成数据丢失。</p>
  */
+@Slf4j
 public abstract class IntegrationTestSupport {
-
-	protected static final Logger log = LoggerFactory.getLogger(IntegrationTestSupport.class);
 
 	private static final String DEFAULT_URL = "jdbc:mysql://127.0.0.1:3306/mao_sso_test"
 			+ "?createDatabaseIfNotExist=true&preserveInstants=true&connectionTimeZone=UTC"

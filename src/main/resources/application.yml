@@ -18,6 +18,19 @@ spring:
     name: mao-app-sso
 
   # --------------------------------------------------------------------------
+  # Redis（用于登录暴力破解防护的跨 Pod 失败计数）
+  # 【生产】K8s 环境改为 redis-service 的 ClusterIP 或 Sentinel 配置
+  # --------------------------------------------------------------------------
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      # timeout: 2000ms
+      # lettuce:
+      #   pool:
+      #     max-active: 8
+
+  # --------------------------------------------------------------------------
   # 数据源（测试环境：本机 MySQL）
   # 【生产】改成真实库地址与账号，并开启 SSL
   # --------------------------------------------------------------------------
@@ -159,6 +172,25 @@ sso:
     required-role: ADMIN
     # 【生产】收窄为管理控制台的实际来源
     cors-allowed-origins: "*"
+
+  # ---- 登录暴力破解防护 ----
+  # 两层防护：
+  #   Layer 1: IP 令牌桶限流（Bucket4j，本地内存），防 CPU 消耗型攻击
+  #   Layer 2: 用户失败计数锁定（Redis），防换 IP 对同一用户持续攻击
+  brute-force:
+    enabled: true
+    # 最大连续失败次数，达到后临时锁定
+    max-attempts: 5
+    # 锁定时长（ISO 8601 Duration），到期自动解除
+    lock-duration: PT15M
+    # IP 令牌桶参数：容量 = 瞬时最大并发，补充速率 = 1 token / refill-seconds 秒
+    rate-limit:
+      bucket-capacity: 5
+      refill-tokens: 1
+      refill-seconds: 3
+      # Caffeine 缓存：最多追踪的 IP 数、不活跃过期时间（秒）
+      cache-max-size: 100000
+      cache-expire-seconds: 120
 
 # ==================== MyBatis ====================
 mybatis:
