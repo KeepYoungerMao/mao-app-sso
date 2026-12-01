@@ -1,8 +1,9 @@
 package com.mao.sso.auth.config;
 
+import com.mao.sso.auth.token.JwtClaimsCustomizer;
+import com.mao.sso.auth.token.PublicClientRefreshTokenGenerator;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
-
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -16,9 +17,6 @@ import org.springframework.security.oauth2.server.authorization.token.Delegating
 import org.springframework.security.oauth2.server.authorization.token.JwtGenerator;
 import org.springframework.security.oauth2.server.authorization.token.OAuth2AccessTokenGenerator;
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenGenerator;
-
-import com.mao.sso.auth.token.JwtClaimsCustomizer;
-import com.mao.sso.auth.token.PublicClientRefreshTokenGenerator;
 
 /// ## Spring Authorization Server 基础设施配置
 ///

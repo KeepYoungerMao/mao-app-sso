@@ -51,6 +51,8 @@ Spring Authorization Server 实现。
 | 错误页分流 | API 返回 JSON 信封；页面按 `4xx` / `5xx` 渲染不同模板；认证失败区分跳登录与返回 401 |
 | 开箱可用 | V1 预置管理客户端 `mao-app-admin`，V2 预置角色与管理员，零手工 SQL |
 | 安全加固 | 三条独立过滤链、CSRF、CORS 默认拒绝、CSP/Frame-Options、防用户枚举、防开放重定向 |
+| 登录暴力破解防护 | 双层防护：IP 令牌桶限流（Bucket4j 本地内存）+ 用户失败计数锁定（Redis 跨 Pod 共享） |
+| 分布式 Session | Redis 共享 Session（Spring Session），支持多 Pod 水平扩缩与滚动发布不断连 |
 
 ---
 
@@ -59,13 +61,16 @@ Spring Authorization Server 实现。
 | 组件 | 版本 | 说明 |
 | --- | --- | --- |
 | JDK | 25 | `maven.compiler.release=25` |
-| Spring Boot | 4.1.2 | 父 POM 管理全部依赖版本 |
+| Spring Boot | 4.2.0 | 父 POM 管理全部依赖版本 |
 | Spring Security | 7.1.2 | 由 Boot BOM 管理 |
 | Spring Authorization Server | 7.1.2 | `OAuth2AuthorizationServerConfigurer` 已并入 spring-security-config |
 | MyBatis | starter 4.1.0 | 不在 Boot BOM 内，需显式声明版本；SQL 外置 XML |
 | Flyway | 12.4.0 | 自动配置位于独立模块 `spring-boot-flyway` |
 | Thymeleaf | 3.1.5 | 仅登录 / 首页 / 资料 / 授权确认 / 错误页 |
 | MySQL Connector/J | 9.x | |
+| Redis | 7.x | Session 共享 + 登录失败计数 |
+| Spring Session | 4.x | 透明替换 Tomcat 内存 Session 为 Redis |
+| Bucket4j | 8.23.0 | 令牌桶 IP 限流 |
 | BouncyCastle | 1.86 | `Argon2PasswordEncoder` 依赖 |
 | Lombok | 1.18.48 | `provided` |
 
@@ -88,6 +93,7 @@ flowchart LR
   end
 
   DB["MySQL<br/>users · roles · user_roles<br/>oauth2_registered_client<br/>oauth2_authorization"]
+  R["Redis<br/>Session 共享<br/>登录失败计数"]
 
   B --> L1
   B --> L3
@@ -96,6 +102,8 @@ flowchart LR
   L1 --> DB
   L2 --> DB
   L3 --> DB
+  L1 -.-> R
+  L3 -.-> R
 ```
 
 三条过滤链**互不共享认证方式**，这是本项目的核心安全边界：
@@ -532,6 +540,11 @@ server:
     session:
       cookie:
         secure: true
+spring:
+  data:
+    redis:
+      host: redis.prod           # K8s 中改为 redis-service ClusterIP
+      port: 6379
 sso:
   issuer-url: https://sso.example.com
   hsts-enabled: true
@@ -571,8 +584,10 @@ logging:
 - **PKCE**：框架仅接受 `S256`，客户端可配 `requireProofKey` 强制。
 - **密码**：Argon2id（m=19MiB, t=2, p=1, salt=16B, hash=32B）；客户端密钥同样哈希后持久化。
 - **Session**：`SSO_SESSION`（HttpOnly、SameSite=Lax、生产加 Secure）、30 分钟超时、
-  `changeSessionId` 防会话固定（保留授权请求状态）。
+  `changeSessionId` 防会话固定（保留授权请求状态）；多 Pod 部署时通过 Spring Session Redis 共享。
 - **防用户枚举**：登录失败统一提示「用户名或密码错误」，不区分不存在 / 禁用 / 锁定（详情只进日志）。
+- **登录暴力破解防护**：双层——IP 令牌桶限流（Bucket4j 本地内存，瞬时 5 并发 + 20/min）
+  + 用户失败计数锁定（Redis 跨 Pod 共享，5 次失败锁 15min）；Redis 不可用时由 DB `users.locked_at` 兜底。
 - **防开放重定向**：登录成功只跳站内相对地址；授权端点对非法 `redirect_uri` 不执行重定向。
 - **CORS 默认拒绝**：除发现 / JWKS / 注册 / userinfo 外一律 403；同源请求不受影响。
 - **安全响应头**：CSP（`default-src 'self'`，无 `unsafe-inline`）、`X-Frame-Options: DENY`、
