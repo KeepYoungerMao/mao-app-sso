@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import com.mao.sso.api.dto.CreatedUser;
 import com.mao.sso.domain.account.Role;
@@ -352,21 +353,21 @@ public class UserService {
 	}
 
 	private List<Integer> resolveRoleIds(Collection<String> roleCodes) {
-		List<Integer> ids = new ArrayList<>(roleCodes.size());
+		List<Role> roles = this.roleMapper.findByCodes(roleCodes);
+		Set<String> found = roles.stream().map(Role::getCode).collect(Collectors.toSet());
 		for (String code : roleCodes) {
-			Role role = this.roleMapper.findByCode(code)
-				.orElseThrow(() -> new ResourceNotFoundException("角色不存在: " + code));
-			ids.add(role.getId());
+			if (!found.contains(code)) {
+				throw new ResourceNotFoundException("角色不存在: " + code);
+			}
 		}
-		return ids;
+		return roles.stream().map(Role::getId).toList();
 	}
 
 	private List<Role> loadRoles(List<Integer> roleIds) {
-		List<Role> roles = new ArrayList<>(roleIds.size());
-		for (Integer roleId : roleIds) {
-			this.roleMapper.findById(roleId).ifPresent(roles::add);
+		if (roleIds.isEmpty()) {
+			return List.of();
 		}
-		return roles;
+		return this.roleMapper.findByIds(roleIds);
 	}
 
 	private static void validatePassword(String rawPassword) {

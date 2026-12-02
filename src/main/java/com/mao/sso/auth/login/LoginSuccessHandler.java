@@ -1,6 +1,6 @@
 package com.mao.sso.auth.login;
 
-import com.mao.sso.api.user.UserService;
+import com.mao.sso.domain.account.User;
 import com.mao.sso.domain.mapper.UserMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -36,15 +36,12 @@ public class LoginSuccessHandler extends SavedRequestAwareAuthenticationSuccessH
 
 	private final RequestCache requestCache = new HttpSessionRequestCache();
 
-	private final UserService userService;
-
 	private final LoginAttemptService attemptService;
 
 	private final UserMapper userMapper;
 
-	public LoginSuccessHandler(UserService userService, LoginAttemptService attemptService,
+	public LoginSuccessHandler(LoginAttemptService attemptService,
 			UserMapper userMapper) {
-		this.userService = userService;
 		this.attemptService = attemptService;
 		this.userMapper = userMapper;
 		setDefaultTargetUrl("/");
@@ -57,56 +54,51 @@ public class LoginSuccessHandler extends SavedRequestAwareAuthenticationSuccessH
                                         @NonNull HttpServletResponse response,
                                         @NonNull Authentication authentication) throws IOException {
 
+		String username = authentication.getName();
+		log.info("登录成功，开始执行登录后操作: username={}", username);
+
+		// 一次性查询用户信息，供后续 recordLogin / clearLoginAttempts / mustChangePassword 共用
+		User user = this.userMapper.findByUsername(username).orElse(null);
+
 		String targetUrl = resolveTargetUrl(request, response);
 		if (!isSafeRedirect(targetUrl, request)) {
 			log.warn("拦截不安全的登录跳转目标: {}", targetUrl);
 			targetUrl = "/";
 		}
-		recordLogin(authentication);
-		// 暴力破解防护：登录成功后清除失败计数与锁定状态
-		clearLoginAttempts(authentication);
+		recordLogin(user);
+		clearLoginAttempts(user);
 		// must_change_password 是「软」标记：不阻断登录，但在没有待恢复的授权请求时
 		// 引导用户先去改密，避免初始密码被长期沿用。
-		if ("/".equals(targetUrl) && mustChangePassword(authentication)) {
+		if ("/".equals(targetUrl) && user != null && user.isMustChangePassword()) {
 			targetUrl = "/profile?passwordChangeRequired=true";
 		}
-		log.info("登录成功: username={} 跳转目标: {}", authentication.getName(), targetUrl);
+		log.info("登录成功: username={} 跳转目标: {}", username, targetUrl);
 		getRedirectStrategy().sendRedirect(request, response, targetUrl);
 		clearAuthenticationAttributes(request);
 	}
 
 	/// 记录最后登录时间；失败不影响登录主流程
-	private void recordLogin(Authentication authentication) {
-		try {
-			this.userService.recordLogin(authentication.getName());
+	private void recordLogin(User user) {
+		if (user == null) {
+			return;
 		}
-		catch (RuntimeException ex) {
-			log.warn("记录登录时间失败: username={} reason={}", authentication.getName(), ex.getMessage());
+		try {
+			this.userMapper.updateLastLoginAt(user.getId(), java.time.Instant.now());
+		} catch (RuntimeException ex) {
+			log.warn("记录登录时间失败: username={} reason={}", user.getUsername(), ex.getMessage());
 		}
 	}
 
 	/// 登录成功后清除暴力破解防护的失败计数与 DB 锁定标记
-	private void clearLoginAttempts(Authentication authentication) {
-		String username = authentication.getName();
-		this.attemptService.clearAttempts(username);
+	private void clearLoginAttempts(User user) {
+		if (user == null) {
+			return;
+		}
+		this.attemptService.clearAttempts(user.getUsername());
 		try {
-			this.userMapper.findByUsername(username).ifPresent((user) -> {
-				this.userMapper.updateLockedAt(user.getId(), null, username);
-			});
-		}
-		catch (Exception e) {
-			log.warn("清除 DB locked_at 异常: username={}", username, e);
-		}
-	}
-
-	private boolean mustChangePassword(Authentication authentication) {
-		try {
-			return this.userService.findByUsername(authentication.getName())
-				.map(com.mao.sso.domain.account.User::isMustChangePassword)
-				.orElse(false);
-		}
-		catch (RuntimeException ex) {
-			return false;
+			this.userMapper.updateLockedAt(user.getId(), null, user.getUsername());
+		} catch (Exception e) {
+			log.warn("清除 DB locked_at 异常: username={}", user.getUsername(), e);
 		}
 	}
 

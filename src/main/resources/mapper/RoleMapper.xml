@@ -26,6 +26,24 @@
         SELECT <include refid="roleColumns"/> FROM roles r WHERE r.code = #{code}
     </select>
 
+    <select id="findByIds" resultMap="roleMap">
+        SELECT <include refid="roleColumns"/> FROM roles r
+        WHERE r.id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        ORDER BY r.code
+    </select>
+
+    <select id="findByCodes" resultMap="roleMap">
+        SELECT <include refid="roleColumns"/> FROM roles r
+        WHERE r.code IN
+        <foreach collection="codes" item="code" open="(" separator="," close=")">
+            #{code}
+        </foreach>
+        ORDER BY r.code
+    </select>
+
     <select id="findAll" resultMap="roleMap">
         SELECT <include refid="roleColumns"/> FROM roles r ORDER BY r.code
     </select>
