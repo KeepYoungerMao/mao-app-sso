@@ -1,28 +1,8 @@
 package com.mao.sso.api.user;
 
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.stream.Collectors;
-
 import com.mao.sso.api.dto.CreatedUser;
 import com.mao.sso.domain.account.Role;
 import com.mao.sso.domain.account.User;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.StringUtils;
-
-import com.mao.sso.domain.support.AuditContext;
-import com.mao.sso.domain.support.PageQuery;
-import com.mao.sso.domain.support.PageResult;
-import com.mao.sso.domain.support.PasswordGenerator;
 import com.mao.sso.domain.error.DuplicateResourceException;
 import com.mao.sso.domain.error.InvalidRequestException;
 import com.mao.sso.domain.error.OperationNotAllowedException;
@@ -30,6 +10,18 @@ import com.mao.sso.domain.error.ResourceNotFoundException;
 import com.mao.sso.domain.mapper.RoleMapper;
 import com.mao.sso.domain.mapper.UserMapper;
 import com.mao.sso.domain.mapper.UserRoleRow;
+import com.mao.sso.domain.support.AuditContext;
+import com.mao.sso.domain.support.PageQuery;
+import com.mao.sso.domain.support.PageResult;
+import com.mao.sso.domain.support.PasswordGenerator;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import java.time.Instant;
+import java.util.*;
+import java.util.stream.Collectors;
 
 /// ## 用户业务逻辑（基于 MyBatis Mapper）
 ///
@@ -107,11 +99,6 @@ public class UserService {
 			.orElseThrow(() -> new ResourceNotFoundException("用户不存在: " + id));
 	}
 
-	@Transactional(readOnly = true)
-	public List<User> findAllUsers() {
-		return this.userMapper.findAllWithRoles();
-	}
-
 	/// ## 用户分页查询
 	///
 	/// 两段式组装：先分页查主表（避免 join + limit 截断角色行），再按 user_id 批量查角色。
@@ -145,7 +132,7 @@ public class UserService {
 			role.setId(row.getRoleId());
 			role.setCode(row.getRoleCode());
 			role.setName(row.getRoleName());
-			rolesByUser.computeIfAbsent(row.getUserId(), (key) -> new ArrayList<>()).add(role);
+			rolesByUser.computeIfAbsent(row.getUserId(), (_) -> new ArrayList<>()).add(role);
 		}
 		for (User user : users) {
 			user.setRoles(rolesByUser.getOrDefault(user.getId(), new ArrayList<>()));
@@ -295,13 +282,6 @@ public class UserService {
 			ensureOtherActiveAdminExists(id, "删除");
 		}
 		this.userMapper.deleteById(id);
-	}
-
-	/// 记录登录时间（登录成功时调用，不参与审计字段）
-	@Transactional
-	public void recordLogin(String username) {
-		this.userMapper.findByUsername(username)
-			.ifPresent((user) -> this.userMapper.updateLastLoginAt(user.getId(), Instant.now()));
 	}
 
 	// ==================== 角色 ====================
